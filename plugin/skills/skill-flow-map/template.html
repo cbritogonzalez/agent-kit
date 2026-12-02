@@ -1,0 +1,471 @@
+<title>Skill Flow Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: scenario rail | flow graph | reading panel, collapsing to one column on phones. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #15202b;
+  --muted: #5a6776;
+  --line: #d3dae2;
+  --edge: #8a98a8;
+  --accent: #0d6f6a;
+  --accent-soft: #dcefed;
+  --accent-ink: #ffffff;
+  --decide-bg: #fdf3dc;
+  --decide-line: #b9821a;
+  --end-bg: #e7ecf2;
+  --font-ui: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1319; --surface: #161d25; --ink: #e3e8ee; --muted: #91a0b0; --line: #2a3440;
+    --edge: #6b7a8c; --accent: #45b8af; --accent-soft: #15302f; --accent-ink: #04201e;
+    --decide-bg: #2b2313; --decide-line: #d6a54b; --end-bg: #1e2630; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1319; --surface: #161d25; --ink: #e3e8ee; --muted: #91a0b0; --line: #2a3440;
+  --edge: #6b7a8c; --accent: #45b8af; --accent-soft: #15302f; --accent-ink: #04201e;
+  --decide-bg: #2b2313; --decide-line: #d6a54b; --end-bg: #1e2630; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px 48px;
+}
+.wrap { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; line-height: 1.2; }
+code, .mono { font-family: var(--font-code); font-size: 0.92em; }
+a { color: var(--accent); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+header p { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
+.provenance { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.provenance b { color: var(--ink); font-weight: 600; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sw { width: 22px; height: 14px; border-radius: 4px; border: 1.5px solid var(--accent); display: inline-block; }
+.sw.user { background: var(--accent); }
+.sw.model { background: var(--surface); }
+.sw.beta { background: var(--surface); border-style: dashed; }
+.sw.decision { background: var(--decide-bg); border-color: var(--decide-line); clip-path: polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%); border-radius: 0; }
+.sw.end { background: var(--end-bg); border-color: var(--line); border-radius: 7px; }
+.sw.dashed-edge { height: 0; border: 0; border-top: 2px dashed var(--edge); border-radius: 0; }
+
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+nav.scenarios { display: flex; flex-direction: column; gap: 4px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+nav.scenarios .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 6px 10px; }
+.scn { text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.scn:hover { background: var(--surface); }
+.scn[aria-current="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.scn small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; display: flex; flex-direction: column; }
+.stage-head { padding: 18px 20px 4px; display: flex; flex-direction: column; gap: 4px; }
+.stage-head h2 { font-size: 21px; }
+.stage-head p { margin: 0; color: var(--muted); max-width: 70ch; }
+.graph { overflow-x: auto; padding: 8px 12px 16px; }
+.graph svg { display: block; margin: 0 auto; max-width: none; }
+.tips { border-top: 1px solid var(--line); padding: 14px 20px 18px; display: grid; gap: 6px; }
+.tips h3, .panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.tips ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; max-width: 80ch; }
+.sources { font-size: 13px; color: var(--muted); }
+
+.panel { display: flex; flex-direction: column; gap: 14px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); overflow-y: auto; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.card h2 { font-family: var(--font-code); font-size: 18px; font-weight: 600; word-break: break-word; }
+.card p { margin: 0; }
+.note { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--muted); white-space: nowrap; }
+.badge.user { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.badge.model { border-color: var(--accent); color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.links { display: flex; gap: 14px; font-size: 14px; flex-wrap: wrap; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.steps button { width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; display: grid; gap: 2px; }
+.steps button:hover { background: var(--bg); }
+.steps .nm { font-family: var(--font-code); font-weight: 600; font-size: 13.5px; }
+.steps .tx { font-size: 13.5px; color: var(--muted); }
+.close { align-self: flex-start; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; font-size: 13px; cursor: pointer; color: var(--muted); }
+
+svg .node { cursor: pointer; }
+svg .node text { font-family: var(--font-ui); fill: var(--ink); }
+svg .node.skill text { font-family: var(--font-code); font-weight: 600; }
+svg .node.skill.user rect { fill: var(--accent); stroke: var(--accent); }
+svg .node.skill.user text { fill: var(--accent-ink); }
+svg .node.skill.model rect { fill: var(--surface); stroke: var(--accent); }
+svg .node.skill.model text { fill: var(--accent); }
+svg .node.skill.beta rect { stroke-dasharray: 5 3; }
+svg .node.decision polygon { fill: var(--decide-bg); stroke: var(--decide-line); }
+svg .node.step rect { fill: var(--surface); stroke: var(--line); }
+svg .node.end rect { fill: var(--end-bg); stroke: var(--line); }
+svg .node rect, svg .node polygon { stroke-width: 1.5; transition: opacity 0.15s; }
+svg .node.selected rect, svg .node.selected polygon { stroke-width: 3; stroke: var(--ink); }
+svg .edge path { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+svg .edge.dashed path { stroke-dasharray: 5 4; }
+svg .edge.lit path { stroke: var(--accent); stroke-width: 2.25; }
+svg .edge-label rect { fill: var(--surface); }
+svg .edge-label text { font-family: var(--font-ui); font-size: 11.5px; fill: var(--muted); }
+svg .edge-label.lit text { fill: var(--accent); font-weight: 600; }
+svg .arrow path { fill: var(--edge); }
+svg .arrow-lit path { fill: var(--accent); }
+svg.has-selection .node:not(.near) { opacity: 0.38; }
+svg.has-selection .edge:not(.lit), svg.has-selection .edge-label:not(.lit) { opacity: 0.3; }
+
+section.index { display: flex; flex-direction: column; gap: 14px; }
+section.index > h2 { font-size: 21px; }
+section.index > p { margin: 0; color: var(--muted); max-width: 70ch; }
+.buckets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.bucket { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bucket h3 { font-size: 15px; display: flex; gap: 8px; align-items: baseline; }
+.bucket h3 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.row .nm { font-family: var(--font-code); font-weight: 600; font-size: 14px; }
+.row p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.row .none { font-size: 12.5px; color: var(--muted); font-style: italic; }
+
+@media (max-width: 1180px) {
+  .app { grid-template-columns: 200px minmax(0, 1fr); }
+  .panel { grid-column: 1 / -1; position: static; max-height: none; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  nav.scenarios { position: static; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  nav.scenarios .label { width: 100%; margin: 0; }
+  .scn { border: 1px solid var(--line); background: var(--surface); padding: 5px 10px; }
+  .scn small { display: none; }
+  header h1 { font-size: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Skill Flow Map</h1>
+      <p>Which of Matt Pocock's agent skills to reach for, and in what order, for the work in front of you. Pick a scenario, then select any box for detail.</p>
+    </div>
+    <div class="provenance" id="provenance"></div>
+  </header>
+
+  <div class="legend" aria-label="Legend">
+    <span><i class="sw user"></i>You type it</span>
+    <span><i class="sw model"></i>The agent can also reach for it</span>
+    <span><i class="sw beta"></i>In progress or frozen upstream</span>
+    <span><i class="sw decision"></i>Decision</span>
+    <span><i class="sw end"></i>Outcome</span>
+    <span><i class="sw dashed-edge"></i>Optional, or runs underneath</span>
+  </div>
+
+  <div class="app">
+    <nav class="scenarios" id="scenarios" aria-label="Scenarios"><div class="label">Scenarios</div></nav>
+    <main class="stage">
+      <div class="stage-head"><h2 id="scn-title"></h2><p id="scn-summary"></p></div>
+      <div class="graph" id="graph"></div>
+      <div class="tips" id="tips"></div>
+    </main>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+
+  <section class="index">
+    <h2>Every skill</h2>
+    <p>The full upstream set, with the scenarios each one appears in. Shipped skills come with the Claude Code plugin; in-progress and misc skills install separately.</p>
+    <div class="buckets" id="buckets"></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js"></script>
+<script>
+const DATA = /*__FLOW_MAP_DATA__*/null;
+
+const SKILLS = Object.fromEntries(DATA.inventory.skills.map(s => [s.name, s]));
+const SCENARIOS = DATA.scenarios;
+const BUCKET_ORDER = ["engineering", "productivity", "in-progress", "misc"];
+const BUCKET_LABEL = { engineering: "Engineering", productivity: "Productivity", "in-progress": "In progress", misc: "Misc (frozen)" };
+const STORAGE_KEY = "skill-flow-map:scenario";
+const WRAP_WIDTH = 190;
+const LINE_HEIGHT = 16;
+const FONT_UI = "500 12.5px 'Schibsted Grotesk', system-ui, sans-serif";
+const FONT_CODE = "600 13px 'JetBrains Mono', ui-monospace, monospace";
+
+const usage = {};
+for (const sc of SCENARIOS) for (const n of sc.nodes) if (n.kind === "skill") (usage[n.skill] ||= new Set()).add(sc.id);
+
+function h(tag, attrs = {}, ...kids) {
+  const svgTags = ["svg", "g", "path", "rect", "polygon", "text", "tspan", "defs", "marker"];
+  const el = svgTags.includes(tag) ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  for (const kid of kids.flat()) if (kid != null) el.append(kid);
+  return el;
+}
+
+const measureCtx = document.createElement("canvas").getContext("2d");
+function textWidth(text, font) { measureCtx.font = font; return measureCtx.measureText(text).width; }
+function wrap(text, font, max) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? line + " " + word : word;
+    if (line && textWidth(next, font) > max) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function isBeta(skill) { return skill.bucket === "in-progress" || skill.bucket === "misc"; }
+
+function nodeBox(n) {
+  if (n.kind === "skill") {
+    const label = "/" + n.skill;
+    return { lines: [label], font: FONT_CODE, width: Math.max(96, textWidth(label, FONT_CODE) + 30), height: 36 };
+  }
+  const lines = wrap(n.label, FONT_UI, WRAP_WIDTH);
+  const widest = Math.max(...lines.map(l => textWidth(l, FONT_UI)));
+  const padX = n.kind === "decision" ? 24 : 14;
+  return { lines, font: FONT_UI, width: widest + padX * 2, height: lines.length * LINE_HEIGHT + 18 };
+}
+
+function smoothPath(pts) {
+  if (pts.length < 3) return `M${pts[0].x},${pts[0].y} L${pts[pts.length - 1].x},${pts[pts.length - 1].y}`;
+  let d = `M${pts[0].x},${pts[0].y}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mid = { x: (pts[i].x + pts[i + 1].x) / 2, y: (pts[i].y + pts[i + 1].y) / 2 };
+    d += ` Q${pts[i].x},${pts[i].y} ${i === pts.length - 2 ? pts[i + 1].x : mid.x},${i === pts.length - 2 ? pts[i + 1].y : mid.y}`;
+  }
+  return d;
+}
+
+let current = null;
+let selected = null;
+
+function renderGraph(sc) {
+  const g = new dagre.graphlib.Graph({ multigraph: true });
+  g.setGraph({ rankdir: "TB", nodesep: 26, ranksep: 46, edgesep: 14, marginx: 12, marginy: 12 });
+  g.setDefaultEdgeLabel(() => ({}));
+  const boxes = {};
+  for (const n of sc.nodes) {
+    boxes[n.id] = nodeBox(n);
+    g.setNode(n.id, { width: boxes[n.id].width, height: boxes[n.id].height });
+  }
+  sc.edges.forEach((e, i) => {
+    const label = e.label || "";
+    g.setEdge(e.from, e.to, label
+      ? { width: textWidth(label, "500 11.5px 'Schibsted Grotesk', system-ui") + 10, height: 16, labelpos: "c", minlen: 1 }
+      : { minlen: 1 }, "e" + i);
+  });
+  dagre.layout(g);
+  positions = Object.fromEntries(sc.nodes.map(n => [n.id, g.node(n.id)]));
+  const { width, height } = g.graph();
+
+  const svg = h("svg", { width: Math.ceil(width), height: Math.ceil(height), viewBox: `0 0 ${Math.ceil(width)} ${Math.ceil(height)}`, role: "img", "aria-label": `Flow for ${sc.title}` });
+  svg.append(h("defs", {},
+    h("marker", { id: "arrow", class: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, h("path", { d: "M0,0 L10,5 L0,10 z" })),
+    h("marker", { id: "arrow-lit", class: "arrow-lit", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, h("path", { d: "M0,0 L10,5 L0,10 z" }))
+  ));
+  const edgeLayer = h("g"), labelLayer = h("g"), nodeLayer = h("g");
+  svg.append(edgeLayer, nodeLayer, labelLayer);
+
+  sc.edges.forEach((e, i) => {
+    const pos = g.edge(e.from, e.to, "e" + i);
+    const cls = `edge${e.style === "dashed" ? " dashed" : ""}`;
+    edgeLayer.append(h("g", { class: cls, "data-from": e.from, "data-to": e.to }, h("path", { d: smoothPath(pos.points), "marker-end": "url(#arrow)" })));
+    if (e.label) {
+      const w = textWidth(e.label, "500 11.5px 'Schibsted Grotesk', system-ui") + 8;
+      labelLayer.append(h("g", { class: "edge-label", "data-from": e.from, "data-to": e.to, transform: `translate(${pos.x},${pos.y})` },
+        h("rect", { x: -w / 2, y: -9, width: w, height: 17, rx: 4 }),
+        h("text", { "text-anchor": "middle", y: 4 }, e.label)));
+    }
+  });
+
+  for (const n of sc.nodes) {
+    const p = g.node(n.id), box = boxes[n.id];
+    const x = -box.width / 2, y = -box.height / 2;
+    const classes = ["node", n.kind];
+    if (n.kind === "skill") {
+      const s = SKILLS[n.skill];
+      classes.push(s.invocation);
+      if (isBeta(s)) classes.push("beta");
+    }
+    const shape = n.kind === "decision"
+      ? h("polygon", { points: [[x + 12, y], [x + box.width - 12, y], [x + box.width, 0], [x + box.width - 12, y + box.height], [x + 12, y + box.height], [x, 0]].map(q => q.join(",")).join(" ") })
+      : h("rect", { x, y, width: box.width, height: box.height, rx: n.kind === "end" ? 12 : n.kind === "skill" ? 8 : 6 });
+    const text = h("text", { "text-anchor": "middle", "font-size": n.kind === "skill" ? 13 : 12.5 },
+      box.lines.map((line, i) => h("tspan", { x: 0, y: (i - (box.lines.length - 1) / 2) * LINE_HEIGHT + 4.5 }, line)));
+    const title = n.kind === "skill" ? `/${n.skill}` : n.label;
+    nodeLayer.append(h("g", {
+      class: classes.join(" "), "data-id": n.id, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: "button", "aria-label": title,
+      onclick: () => select(n.id),
+      onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); } },
+    }, shape, text));
+  }
+  return svg;
+}
+
+let positions = {};
+
+function layoutOrder(sc) {
+  return [...sc.nodes].sort((a, b) => positions[a.id].y - positions[b.id].y || positions[a.id].x - positions[b.id].x);
+}
+
+function scenarioLink(id, nodeSkill) {
+  const sc = SCENARIOS.find(s => s.id === id);
+  return h("button", { class: "chip", onclick: () => {
+    show(id);
+    const target = sc.nodes.find(n => n.skill === nodeSkill);
+    if (target) select(target.id);
+    document.getElementById("scn-title").scrollIntoView({ behavior: "smooth", block: "start" });
+  } }, sc.title);
+}
+
+function skillCard(name, note) {
+  const s = SKILLS[name];
+  const where = [...(usage[name] || [])];
+  return h("div", { class: "card" },
+    h("h2", {}, "/" + s.name),
+    h("div", { class: "badges" },
+      h("span", { class: `badge ${s.invocation}` }, s.invocation === "user" ? "You type it" : "Agent can reach for it"),
+      h("span", { class: "badge" }, BUCKET_LABEL[s.bucket] || s.bucket),
+      s.shipped ? h("span", { class: "badge" }, "In the plugin") : null),
+    note ? h("p", { class: "note" }, note) : null,
+    h("p", {}, s.description),
+    s.mentions.length ? h("div", {}, h("h3", {}, "Pulls in or points to"), h("div", { class: "chips" }, s.mentions.map(m => h("button", { class: "chip mono", onclick: () => openSkill(m) }, "/" + m)))) : null,
+    where.length ? h("div", {}, h("h3", {}, "Appears in"), h("div", { class: "chips" }, where.map(id => scenarioLink(id, name)))) : null,
+    h("div", { class: "links" },
+      h("a", { href: s.skill_url, target: "_blank", rel: "noopener" }, "SKILL.md"),
+      s.docs_url ? h("a", { href: s.docs_url, target: "_blank", rel: "noopener" }, "Docs page") : null));
+}
+
+function openSkill(name) {
+  const node = current.nodes.find(n => n.skill === name);
+  if (node) return select(node.id);
+  selected = null;
+  highlight();
+  renderPanel(name);
+}
+
+function renderPanel(extraSkill) {
+  const panel = document.getElementById("panel");
+  panel.replaceChildren();
+  const node = selected && current.nodes.find(n => n.id === selected);
+  if (node || extraSkill) {
+    panel.append(h("button", { class: "close", onclick: () => { selected = null; highlight(); renderPanel(); } }, "Back to the whole flow"));
+    if (extraSkill) panel.append(skillCard(extraSkill));
+    else if (node.kind === "skill") panel.append(skillCard(node.skill, node.note));
+    else panel.append(h("div", { class: "card" },
+      h("h3", {}, { decision: "Decision", step: "Starting point", end: "Outcome" }[node.kind]),
+      h("p", {}, node.label), node.note ? h("p", { class: "note" }, node.note) : null));
+    return;
+  }
+  const steps = layoutOrder(current).filter(n => n.kind === "skill");
+  panel.append(h("div", { class: "card" },
+    h("h3", {}, "Skills in this flow"),
+    h("ol", { class: "steps" }, steps.map(n => h("li", {}, h("button", { onclick: () => select(n.id) },
+      h("span", { class: "nm" }, "/" + n.skill),
+      h("span", { class: "tx" }, n.note || SKILLS[n.skill].description)))))));
+}
+
+function highlight() {
+  const svg = document.querySelector("#graph svg");
+  svg.classList.toggle("has-selection", !!selected);
+  const near = new Set(selected ? [selected] : []);
+  svg.querySelectorAll(".edge, .edge-label").forEach(el => {
+    const lit = !!selected && (el.dataset.from === selected || el.dataset.to === selected);
+    el.classList.toggle("lit", lit);
+    if (lit) { near.add(el.dataset.from); near.add(el.dataset.to); }
+    const path = el.querySelector("path");
+    if (path) path.setAttribute("marker-end", lit ? "url(#arrow-lit)" : "url(#arrow)");
+  });
+  svg.querySelectorAll(".node").forEach(el => {
+    el.classList.toggle("selected", el.dataset.id === selected);
+    el.classList.toggle("near", near.has(el.dataset.id));
+  });
+}
+
+function select(id) {
+  selected = selected === id ? null : id;
+  highlight();
+  renderPanel();
+}
+
+function show(id) {
+  current = SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
+  selected = null;
+  try { localStorage.setItem(STORAGE_KEY, current.id); } catch {}
+  document.querySelectorAll(".scn").forEach(b => b.setAttribute("aria-current", b.dataset.id === current.id));
+  document.getElementById("scn-title").textContent = current.title;
+  document.getElementById("scn-summary").textContent = current.summary;
+  document.getElementById("graph").replaceChildren(renderGraph(current));
+  const tips = document.getElementById("tips");
+  tips.replaceChildren(
+    current.tips?.length ? h("h3", {}, "Good to know") : null,
+    current.tips?.length ? h("ul", {}, current.tips.map(t => h("li", {}, t))) : null,
+    current.sources?.length ? h("p", { class: "sources" }, "Drawn from the upstream docs of ", current.sources.map((s, i) => [i ? ", " : "", h("code", {}, s)])) : null);
+  highlight();
+  renderPanel();
+}
+
+function renderHeader() {
+  const inv = DATA.inventory;
+  const day = iso => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  document.getElementById("provenance").append(
+    h("span", {}, h("a", { href: inv.repo, target: "_blank", rel: "noopener" }, "mattpocock/skills"), " at ", h("b", { class: "mono" }, inv.commit)),
+    h("span", {}, "Committed ", h("b", {}, day(inv.commit_date))),
+    inv.plugin_version ? h("span", {}, "Plugin ", h("b", {}, "v" + inv.plugin_version)) : null,
+    h("span", {}, "Map built ", h("b", {}, day(inv.extracted_at))));
+}
+
+function renderNav() {
+  const nav = document.getElementById("scenarios");
+  for (const sc of SCENARIOS) {
+    const count = new Set(sc.nodes.filter(n => n.kind === "skill").map(n => n.skill)).size;
+    nav.append(h("button", { class: "scn", "data-id": sc.id, onclick: () => show(sc.id) }, h("span", {}, sc.title), h("small", {}, count)));
+  }
+}
+
+function renderIndex() {
+  const root = document.getElementById("buckets");
+  for (const bucket of BUCKET_ORDER) {
+    const skills = DATA.inventory.skills.filter(s => s.bucket === bucket);
+    if (!skills.length) continue;
+    root.append(h("div", { class: "bucket" },
+      h("h3", {}, BUCKET_LABEL[bucket], h("small", {}, `${skills.length} skills`)),
+      skills.map(s => h("div", { class: "row" },
+        h("div", { class: "top" },
+          h("span", { class: "nm" }, "/" + s.name),
+          h("span", { class: `badge ${s.invocation}` }, s.invocation === "user" ? "You type it" : "Agent can reach for it")),
+        h("p", {}, s.description),
+        usage[s.name] ? h("div", { class: "chips" }, [...usage[s.name]].map(id => scenarioLink(id, s.name))) : h("span", { class: "none" }, "Not on any flow")))));
+  }
+}
+
+function start() {
+  renderHeader();
+  renderNav();
+  renderIndex();
+  let initial = location.hash.slice(1);
+  if (!SCENARIOS.some(s => s.id === initial)) { try { initial = localStorage.getItem(STORAGE_KEY); } catch {} }
+  show(initial);
+}
+
+const fontsLoaded = document.fonts ? Promise.all([document.fonts.load(FONT_UI), document.fonts.load(FONT_CODE)]) : Promise.resolve();
+fontsLoaded.then(start, start);
+</script>

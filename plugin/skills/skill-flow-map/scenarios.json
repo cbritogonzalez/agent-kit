@@ -1,0 +1,456 @@
+{
+  "scenarios": [
+    {
+      "id": "bugfix",
+      "title": "Fix a bug",
+      "summary": "From a symptom to a fix locked down by a regression test, then a look at what would have prevented it.",
+      "sources": ["diagnosing-bugs", "tdd", "triage", "retro", "ask-matt"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "Something is broken" },
+        { "id": "raw", "kind": "decision", "label": "A raw report from someone else, not yet confirmed?" },
+        { "id": "triage", "kind": "skill", "skill": "triage", "note": "Confirm it, label it a bug, and write an agent-ready brief." },
+        { "id": "obvious", "kind": "decision", "label": "Can you see the cause at first glance?" },
+        { "id": "tdd", "kind": "skill", "skill": "tdd", "note": "A failing test at an agreed seam first, then the smallest fix that turns it green." },
+        { "id": "diagnose", "kind": "skill", "skill": "diagnosing-bugs", "note": "For the hard ones: build one command that goes red on this bug, then minimise, hypothesise, instrument, fix and add a regression test. Slow regressions take its performance branch (baseline, then bisect)." },
+        { "id": "review", "kind": "skill", "skill": "code-review", "note": "Review the fix since the branch point, on the Standards and Spec axes." },
+        { "id": "pr", "kind": "skill", "skill": "pr", "note": "Before/after evidence that it is fixed, plus a door call." },
+        { "id": "retro", "kind": "skill", "skill": "retro", "note": "In the same session, before you clear: what would have prevented this bug?" },
+        { "id": "seam", "kind": "decision", "label": "No good seam to lock the bug down?" },
+        { "id": "ica", "kind": "skill", "skill": "improve-codebase-architecture", "note": "Start it yourself to find the seam that's missing." },
+        { "id": "done", "kind": "end", "label": "Fixed, with a regression test" }
+      ],
+      "edges": [
+        { "from": "start", "to": "raw" },
+        { "from": "raw", "to": "triage", "label": "yes" },
+        { "from": "raw", "to": "obvious", "label": "no" },
+        { "from": "triage", "to": "obvious", "label": "confirmed" },
+        { "from": "obvious", "to": "tdd", "label": "yes" },
+        { "from": "obvious", "to": "diagnose", "label": "no, flaky, or a regression" },
+        { "from": "tdd", "to": "review" },
+        { "from": "diagnose", "to": "review" },
+        { "from": "review", "to": "pr" },
+        { "from": "pr", "to": "retro" },
+        { "from": "retro", "to": "seam" },
+        { "from": "seam", "to": "ica", "label": "yes", "style": "dashed" },
+        { "from": "seam", "to": "done", "label": "no" }
+      ],
+      "tips": [
+        "diagnosing-bugs is slow and thorough on purpose. It is the wrong tool for a question you want answered in one message.",
+        "\"Where are the bottlenecks?\" with no specific symptom is an audit, not a diagnosis. Use improve-codebase-architecture.",
+        "Prototype explores what to build; diagnosing-bugs explains why the built thing is broken."
+      ]
+    },
+    {
+      "id": "feature",
+      "title": "Build a feature in one session",
+      "summary": "The main flow when the whole change fits in one context window.",
+      "sources": ["ask-matt", "grill-with-docs", "prototype", "implement", "tdd"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "An idea for a change" },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs", "note": "Interview until every branch of the design is resolved, recording terms in GLOSSARY.md and decisions in ADRs as you go." },
+        { "id": "domain", "kind": "skill", "skill": "domain-modeling", "note": "Runs underneath grill-with-docs to keep the glossary and ADRs clean." },
+        { "id": "runnable", "kind": "decision", "label": "Does a question need a runnable answer (state, logic, a UI to see)?" },
+        { "id": "handoff-out", "kind": "skill", "skill": "handoff", "note": "Write a handoff file and open a fresh session in the prototype's directory." },
+        { "id": "prototype", "kind": "skill", "skill": "prototype", "note": "Throwaway code that answers one design question. Kept on a prototype/<name> branch as a primary source." },
+        { "id": "handoff-back", "kind": "skill", "skill": "handoff", "note": "Hand back what you learned and reference it from the original idea thread." },
+        { "id": "size", "kind": "decision", "label": "Does it fit in this session?" },
+        { "id": "implement", "kind": "skill", "skill": "implement", "note": "Build it right here, in the same context window. Say the plan lives in the thread, not in a file." },
+        { "id": "tdd", "kind": "skill", "skill": "tdd", "note": "Driven by implement: one red-green slice at a time, at seams agreed up front." },
+        { "id": "review", "kind": "skill", "skill": "code-review", "note": "implement closes out with a two-axis review: Standards and Spec." },
+        { "id": "pr", "kind": "skill", "skill": "pr", "note": "The smallest visual that shows the change, evidence it works, and a door call." },
+        { "id": "retro", "kind": "skill", "skill": "retro", "note": "Close the loop: improve the environment the next build starts from." },
+        { "id": "bigger", "kind": "end", "label": "Too big: follow \"Build across sessions\"" }
+      ],
+      "edges": [
+        { "from": "start", "to": "grill" },
+        { "from": "grill", "to": "domain", "label": "uses", "style": "dashed" },
+        { "from": "grill", "to": "runnable" },
+        { "from": "runnable", "to": "handoff-out", "label": "yes" },
+        { "from": "handoff-out", "to": "prototype" },
+        { "from": "prototype", "to": "handoff-back" },
+        { "from": "handoff-back", "to": "grill", "label": "back to the idea", "style": "dashed" },
+        { "from": "runnable", "to": "size", "label": "no" },
+        { "from": "size", "to": "implement", "label": "yes" },
+        { "from": "size", "to": "bigger", "label": "no" },
+        { "from": "implement", "to": "tdd", "label": "drives", "style": "dashed" },
+        { "from": "implement", "to": "review" },
+        { "from": "review", "to": "pr" },
+        { "from": "pr", "to": "retro" }
+      ],
+      "tips": [
+        "No repo under you? grill-me runs the same interview without leaving files behind.",
+        "Keep grilling and implementation in one context window: the implementation wants the reasoning verbatim, not a summary of it.",
+        "Want one concrete behaviour test-first with no spec? Go straight to tdd."
+      ]
+    },
+    {
+      "id": "multi-session",
+      "title": "Build across sessions",
+      "summary": "A well-understood feature that is too big for one context window: spec, tickets, then build ticket by ticket or all at once.",
+      "sources": ["ask-matt", "to-spec", "to-tickets", "implement", "implement-spec", "improve-codebase-architecture"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A clear feature, too big for one session" },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs", "note": "Sharpen the idea. Keep this, to-spec and to-tickets in one unbroken context window." },
+        { "id": "spec", "kind": "skill", "skill": "to-spec", "note": "Synthesise the thread into a spec on the issue tracker. No new interview." },
+        { "id": "ica", "kind": "skill", "skill": "improve-codebase-architecture", "note": "Optional: point it at the spec and ask \"how can we make this change easy?\"" },
+        { "id": "tickets", "kind": "skill", "skill": "to-tickets", "note": "Tracer-bullet tickets, each declaring its blocking edges." },
+        { "id": "how", "kind": "decision", "label": "Drive each ticket yourself, or orchestrate the whole spec?" },
+        { "id": "implement", "kind": "skill", "skill": "implement", "note": "One ticket per session, blockers first, /clear between tickets." },
+        { "id": "implement-spec", "kind": "skill", "skill": "implement-spec", "note": "Reads the tickets as a task graph, runs implementer subagents across the ready frontier, and lands everything on one integration branch." },
+        { "id": "tdd", "kind": "skill", "skill": "tdd", "note": "Every implementer builds in red-green slices." },
+        { "id": "review", "kind": "skill", "skill": "code-review", "note": "Per ticket with implement; once over the integration branch with implement-spec." },
+        { "id": "pr", "kind": "skill", "skill": "pr" },
+        { "id": "retro", "kind": "skill", "skill": "retro" }
+      ],
+      "edges": [
+        { "from": "start", "to": "grill" },
+        { "from": "grill", "to": "spec", "label": "same window" },
+        { "from": "spec", "to": "ica", "label": "optional", "style": "dashed" },
+        { "from": "ica", "to": "tickets", "style": "dashed" },
+        { "from": "spec", "to": "tickets" },
+        { "from": "tickets", "to": "how" },
+        { "from": "how", "to": "implement", "label": "yourself" },
+        { "from": "how", "to": "implement-spec", "label": "orchestrate" },
+        { "from": "implement", "to": "tdd", "label": "drives", "style": "dashed" },
+        { "from": "implement-spec", "to": "tdd", "label": "drives", "style": "dashed" },
+        { "from": "implement", "to": "review" },
+        { "from": "implement-spec", "to": "review" },
+        { "from": "review", "to": "pr" },
+        { "from": "pr", "to": "retro" }
+      ],
+      "tips": [
+        "Don't compact or clear between grill-with-docs and to-tickets. If you near the ~150k-token smart zone first, /compact at the nearest phase boundary.",
+        "Don't triage tickets that to-tickets produced. They are already agent-ready.",
+        "A spec with no tickets yet? Run to-tickets before either implement skill."
+      ]
+    },
+    {
+      "id": "foggy",
+      "title": "Chart a huge or foggy effort",
+      "summary": "Greenfield work or a build spanning many sessions where the route is still unclear. Produces decisions, not deliverables, then joins the main flow.",
+      "sources": ["wayfinder", "ask-matt"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "Greenfield or huge build; the way there isn't visible yet" },
+        { "id": "grown", "kind": "decision", "label": "Is an existing session already too big?" },
+        { "id": "handoff", "kind": "skill", "skill": "handoff", "note": "Say \"hand off to /wayfinder\". handoff bridges into a map as well as out of one." },
+        { "id": "wayfinder", "kind": "skill", "skill": "wayfinder", "note": "A shared map of decision tickets on the tracker, resolved one per session (research tickets excepted)." },
+        { "id": "grilling", "kind": "skill", "skill": "grilling", "note": "Grilling tickets (the default type), worked with domain-modeling." },
+        { "id": "prototype", "kind": "skill", "skill": "prototype", "note": "Prototype tickets, when how it looks or behaves is the question." },
+        { "id": "research", "kind": "skill", "skill": "research", "note": "Research tickets, resolved in parallel by subagents." },
+        { "id": "small", "kind": "decision", "label": "Map cleared. Did the effort turn out genuinely small?" },
+        { "id": "spec", "kind": "skill", "skill": "to-spec", "note": "Collapse the map's linked decisions into a buildable plan." },
+        { "id": "tickets", "kind": "skill", "skill": "to-tickets" },
+        { "id": "implement", "kind": "skill", "skill": "implement", "note": "Per ticket, or implement-spec for the whole run." }
+      ],
+      "edges": [
+        { "from": "start", "to": "grown" },
+        { "from": "grown", "to": "handoff", "label": "yes" },
+        { "from": "handoff", "to": "wayfinder" },
+        { "from": "grown", "to": "wayfinder", "label": "no" },
+        { "from": "wayfinder", "to": "grilling", "label": "works", "style": "dashed" },
+        { "from": "wayfinder", "to": "prototype", "label": "works", "style": "dashed" },
+        { "from": "wayfinder", "to": "research", "label": "works", "style": "dashed" },
+        { "from": "wayfinder", "to": "small" },
+        { "from": "small", "to": "spec", "label": "no" },
+        { "from": "small", "to": "implement", "label": "yes" },
+        { "from": "spec", "to": "tickets" },
+        { "from": "tickets", "to": "implement" }
+      ],
+      "tips": [
+        "Never for a well-scoped feature. The split is session count: grill-with-docs for one session, wayfinder for many.",
+        "Looping the map straight into implement skips the collapse in to-spec and throws the linked detail away.",
+        "It works on legacy codebases too, where much of the fog is \"what is already true here\"."
+      ]
+    },
+    {
+      "id": "refactor",
+      "title": "Refactor code",
+      "summary": "Restructure a module into a deeper one, with tests at its seam that survive the change.",
+      "sources": ["codebase-design", "improve-codebase-architecture", "tdd", "code-review"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "Some code needs restructuring" },
+        { "id": "known", "kind": "decision", "label": "Do you know which module to change?" },
+        { "id": "ica", "kind": "skill", "skill": "improve-codebase-architecture", "note": "Survey for deepening opportunities and pick one." },
+        { "id": "design", "kind": "skill", "skill": "codebase-design", "note": "Design the module's shape: its interface, its seam, its depth. Design it twice with parallel subagents to compare interfaces." },
+        { "id": "domain", "kind": "skill", "skill": "domain-modeling", "note": "When the words are the problem: an overloaded term, a concept with no name." },
+        { "id": "size", "kind": "decision", "label": "Bigger than one session?" },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs" },
+        { "id": "spec", "kind": "skill", "skill": "to-spec" },
+        { "id": "tickets", "kind": "skill", "skill": "to-tickets" },
+        { "id": "implement-many", "kind": "skill", "skill": "implement", "note": "One ticket per session." },
+        { "id": "implement-one", "kind": "skill", "skill": "implement", "note": "Restructure here, in the same session." },
+        { "id": "tdd", "kind": "skill", "skill": "tdd", "note": "Tests through the module's interface, so they survive the restructure." },
+        { "id": "review", "kind": "skill", "skill": "code-review", "note": "Standards carries a Fowler smell baseline. Refactoring belongs to review, not to the red-green loop." },
+        { "id": "pr", "kind": "skill", "skill": "pr", "note": "The one-way or two-way door call matters most for structural changes." }
+      ],
+      "edges": [
+        { "from": "start", "to": "known" },
+        { "from": "known", "to": "ica", "label": "no" },
+        { "from": "ica", "to": "design", "label": "picked a candidate" },
+        { "from": "known", "to": "design", "label": "yes" },
+        { "from": "design", "to": "domain", "label": "words fuzzy?", "style": "dashed" },
+        { "from": "design", "to": "size" },
+        { "from": "size", "to": "grill", "label": "yes" },
+        { "from": "grill", "to": "spec" },
+        { "from": "spec", "to": "tickets" },
+        { "from": "tickets", "to": "implement-many" },
+        { "from": "size", "to": "implement-one", "label": "no" },
+        { "from": "implement-one", "to": "tdd", "label": "drives", "style": "dashed" },
+        { "from": "implement-many", "to": "tdd", "label": "drives", "style": "dashed" },
+        { "from": "implement-one", "to": "review" },
+        { "from": "implement-many", "to": "review" },
+        { "from": "review", "to": "pr" }
+      ],
+      "tips": [
+        "Legacy code with no tests? improve-codebase-architecture finds the missing seams before you write tests against untestable code.",
+        "Use codebase-design's words exactly: module, interface, depth, seam, adapter, leverage, locality. Not component, service, API or boundary.",
+        "The deletion test: would deleting the module concentrate complexity, or just move it?"
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "Improve the architecture",
+      "summary": "Upkeep, not feature work: survey for deepening opportunities, grill one, and feed it into the main flow.",
+      "sources": ["improve-codebase-architecture", "codebase-design", "domain-modeling", "ask-matt"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A spare moment, a brownfield audit, legacy test work, or a big build coming" },
+        { "id": "ica", "kind": "skill", "skill": "improve-codebase-architecture", "note": "Scope by git hot spots, walk the codebase, and write an HTML report of candidates rated Strong, Worth exploring or Speculative." },
+        { "id": "pick", "kind": "decision", "label": "Which candidate do you want to explore?" },
+        { "id": "grilling", "kind": "skill", "skill": "grilling", "note": "Walk the decision tree for the picked candidate: constraints, what sits behind the seam, which tests survive." },
+        { "id": "design", "kind": "skill", "skill": "codebase-design", "note": "The vocabulary throughout; design-it-twice for alternative interfaces." },
+        { "id": "domain", "kind": "skill", "skill": "domain-modeling", "note": "New module names go into GLOSSARY.md as decisions land." },
+        { "id": "accepted", "kind": "decision", "label": "Worth doing?" },
+        { "id": "adr", "kind": "end", "label": "Rejected for a load-bearing reason: record an ADR so later reviews don't re-suggest it" },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs", "note": "The candidate is now an idea. Join the main flow here." },
+        { "id": "spec", "kind": "skill", "skill": "to-spec" },
+        { "id": "tickets", "kind": "skill", "skill": "to-tickets" },
+        { "id": "implement", "kind": "skill", "skill": "implement" },
+        { "id": "ts", "kind": "skill", "skill": "setup-ts-deep-modules", "note": "TypeScript repos: enforce deep modules with dependency-cruiser. In progress upstream." }
+      ],
+      "edges": [
+        { "from": "start", "to": "ica" },
+        { "from": "ica", "to": "pick" },
+        { "from": "pick", "to": "grilling", "label": "pick one" },
+        { "from": "grilling", "to": "design", "label": "vocabulary", "style": "dashed" },
+        { "from": "grilling", "to": "domain", "label": "keeps docs current", "style": "dashed" },
+        { "from": "grilling", "to": "accepted" },
+        { "from": "accepted", "to": "adr", "label": "no" },
+        { "from": "accepted", "to": "grill", "label": "yes" },
+        { "from": "grill", "to": "spec" },
+        { "from": "spec", "to": "tickets" },
+        { "from": "tickets", "to": "implement" },
+        { "from": "ica", "to": "ts", "label": "lock it in", "style": "dashed" }
+      ],
+      "tips": [
+        "Run it every few days so the structure doesn't decay between features.",
+        "The most effective prompt before a big build: point it at the spec and ask \"how can we make this change easy?\"",
+        "It is a survey, not a rescue. On an old codebase it finds real candidates, but it won't untangle the mud for you."
+      ]
+    },
+    {
+      "id": "incoming",
+      "title": "Work through incoming issues",
+      "summary": "Bug reports and requests you didn't write, moved through triage roles until they are agent-ready.",
+      "sources": ["triage", "implement", "diagnosing-bugs"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "Reports and requests piling up" },
+        { "id": "triage", "kind": "skill", "skill": "triage", "note": "Show what needs attention, then take each issue through redundancy and prior-rejection checks, grilling when needed." },
+        { "id": "outcome", "kind": "decision", "label": "Triage role?" },
+        { "id": "implement", "kind": "skill", "skill": "implement", "note": "ready-for-agent: \"/implement #42\" in a fresh session." },
+        { "id": "diagnose", "kind": "skill", "skill": "diagnosing-bugs", "note": "A confirmed bug that needs a root cause, not a label." },
+        { "id": "info", "kind": "end", "label": "needs-info: wait for the reporter, then back to needs-triage" },
+        { "id": "human", "kind": "end", "label": "ready-for-human" },
+        { "id": "wontfix", "kind": "end", "label": "wontfix, recorded in .out-of-scope/" },
+        { "id": "review", "kind": "skill", "skill": "code-review" },
+        { "id": "pr", "kind": "skill", "skill": "pr" }
+      ],
+      "edges": [
+        { "from": "start", "to": "triage" },
+        { "from": "triage", "to": "outcome" },
+        { "from": "outcome", "to": "implement", "label": "ready-for-agent" },
+        { "from": "outcome", "to": "diagnose", "label": "bug, cause unknown" },
+        { "from": "outcome", "to": "info", "label": "needs-info" },
+        { "from": "outcome", "to": "human", "label": "ready-for-human" },
+        { "from": "outcome", "to": "wontfix", "label": "wontfix" },
+        { "from": "implement", "to": "review" },
+        { "from": "diagnose", "to": "review" },
+        { "from": "review", "to": "pr" }
+      ],
+      "tips": [
+        "Triage only covers issues you didn't create. Tickets from to-tickets are already agent-ready.",
+        "Every comment triage posts starts with an AI-generated disclaimer.",
+        "Label strings come from setup-matt-pocock-skills; triage uses canonical role names."
+      ]
+    },
+    {
+      "id": "unknowns",
+      "title": "Settle an open question",
+      "summary": "A decision is blocked on something you don't know yet. Pick the skill by where the answer lives.",
+      "sources": ["research", "prototype", "to-questionnaire", "grill-me", "grilling", "ask-matt"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A decision is blocked on an unknown" },
+        { "id": "where", "kind": "decision", "label": "Where does the answer live?" },
+        { "id": "research", "kind": "skill", "skill": "research", "note": "Outside the repo: a third-party API, a spec, a version claim. Runs in the background and leaves a cited Markdown file." },
+        { "id": "prototype", "kind": "skill", "skill": "prototype", "note": "In running code: does this state model or this UI feel right?" },
+        { "id": "questionnaire", "kind": "skill", "skill": "to-questionnaire", "note": "In someone else's head: it grills you about the send, then writes them a questionnaire aimed at the gap." },
+        { "id": "repo", "kind": "decision", "label": "In your head. Is there a repo under you?" },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs", "note": "Decide by interview and leave GLOSSARY.md and ADRs behind." },
+        { "id": "grill-me", "kind": "skill", "skill": "grill-me", "note": "The same interview, stateless." },
+        { "id": "grilling", "kind": "skill", "skill": "grilling", "note": "The interview primitive both of them run." },
+        { "id": "spec", "kind": "skill", "skill": "to-spec", "note": "When the deciding is done." }
+      ],
+      "edges": [
+        { "from": "start", "to": "where" },
+        { "from": "where", "to": "research", "label": "outside the repo" },
+        { "from": "where", "to": "prototype", "label": "needs running code" },
+        { "from": "where", "to": "questionnaire", "label": "someone else knows" },
+        { "from": "where", "to": "repo", "label": "in your head" },
+        { "from": "repo", "to": "grill", "label": "yes" },
+        { "from": "repo", "to": "grill-me", "label": "no" },
+        { "from": "grill", "to": "grilling", "label": "runs", "style": "dashed" },
+        { "from": "grill-me", "to": "grilling", "label": "runs", "style": "dashed" },
+        { "from": "research", "to": "grill", "label": "feeds" },
+        { "from": "prototype", "to": "grill", "label": "answer" },
+        { "from": "questionnaire", "to": "grill", "label": "answers" },
+        { "from": "grill", "to": "spec" }
+      ],
+      "tips": [
+        "Research produces short-lived facts. An ADR records a decision you keep. Producing a decision means you're grilling, not researching.",
+        "Grilling grows long on questions you can't settle by talking. Stop and prototype."
+      ]
+    },
+    {
+      "id": "human-steps",
+      "title": "Steps only a human can take",
+      "summary": "Infrastructure, credentials, unfamiliar dashboards and one-off cutovers, turned into a repeatable script.",
+      "sources": ["wizard"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "The agent hits a wall" },
+        { "id": "can", "kind": "decision", "label": "Could the agent do it itself?" },
+        { "id": "agent", "kind": "end", "label": "Let the agent do it" },
+        { "id": "wizard", "kind": "skill", "skill": "wizard", "note": "An interactive bash script that opens each URL, captures each value, and writes it into .env and GitHub secrets." },
+        { "id": "run", "kind": "end", "label": "Run it. The procedure is now repeatable." }
+      ],
+      "edges": [
+        { "from": "start", "to": "can" },
+        { "from": "can", "to": "agent", "label": "yes" },
+        { "from": "can", "to": "wizard", "label": "no" },
+        { "from": "wizard", "to": "run" }
+      ],
+      "tips": ["Model-invoked: the agent reaches for it on its own when it hits a step only you can pass."]
+    },
+    {
+      "id": "phase-boundary",
+      "title": "Between phases",
+      "summary": "A phase just ended. Work down the tree; the first yes wins.",
+      "sources": ["ask-matt", "handoff"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A phase just ended: grilling, implementation, QA" },
+        { "id": "q1", "kind": "decision", "label": "Does the next phase need this one verbatim, or is there smart-zone room left?" },
+        { "id": "continue", "kind": "end", "label": "Continue in this session" },
+        { "id": "q2", "kind": "decision", "label": "Is everything here disposable for what comes next?" },
+        { "id": "clear", "kind": "end", "label": "/clear" },
+        { "id": "q3", "kind": "decision", "label": "New harness, new directory, a colleague, or a side task forked mid-phase?" },
+        { "id": "handoff", "kind": "skill", "skill": "handoff", "note": "A portable Markdown file that travels." },
+        { "id": "q4", "kind": "decision", "label": "Can the next task run AFK, with no steering?" },
+        { "id": "subagent", "kind": "end", "label": "Send it to a subagent (automated review is the standard case)" },
+        { "id": "compact", "kind": "end", "label": "/compact, with an instruction for what to keep" }
+      ],
+      "edges": [
+        { "from": "start", "to": "q1" },
+        { "from": "q1", "to": "continue", "label": "yes" },
+        { "from": "q1", "to": "q2", "label": "no" },
+        { "from": "q2", "to": "clear", "label": "yes" },
+        { "from": "q2", "to": "q3", "label": "no" },
+        { "from": "q3", "to": "handoff", "label": "yes" },
+        { "from": "q3", "to": "q4", "label": "no" },
+        { "from": "q4", "to": "subagent", "label": "yes" },
+        { "from": "q4", "to": "compact", "label": "no" }
+      ],
+      "tips": [
+        "Decide only at a boundary. Mid-phase, continue or split the rest into subagents.",
+        "Clearing a context you still needed is one-way: you lose the why behind what you built.",
+        "/compact is the default, not the first reach. A flattened summary can leave a fresh session confidently wrong."
+      ]
+    },
+    {
+      "id": "environment",
+      "title": "Improve the agent's environment",
+      "summary": "After a session that went sideways, change the environment, not the code: checks, standards, pointers, tooling.",
+      "sources": ["retro", "writing-for-agents", "code-review"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A session was harder than it should have been" },
+        { "id": "retro", "kind": "skill", "skill": "retro", "note": "Run it in that session before clearing, or point it at the session's log. Findings come ranked most severe first." },
+        { "id": "writing", "kind": "skill", "skill": "writing-for-agents", "note": "The style guide for skills, AGENTS.md and pointed-at docs." },
+        { "id": "kind", "kind": "decision", "label": "What kind of finding?" },
+        { "id": "check", "kind": "step", "label": "Mechanical mistake: add a deterministic check (linter rule, pre-commit hook, CI job)" },
+        { "id": "standard", "kind": "step", "label": "Judgement call: add it to CODING_STANDARDS.md" },
+        { "id": "pointer", "kind": "step", "label": "Hard to find, or missing information: a navigation pointer or better access" },
+        { "id": "review", "kind": "skill", "skill": "code-review", "note": "The reviewer enforces coding standards, so the implementer doesn't carry them." },
+        { "id": "precommit", "kind": "skill", "skill": "setup-pre-commit", "note": "For a repo with no guardrail at all. Frozen upstream." },
+        { "id": "guardrails", "kind": "skill", "skill": "git-guardrails-claude-code", "note": "Hooks that block destructive git commands. Frozen upstream." }
+      ],
+      "edges": [
+        { "from": "start", "to": "retro" },
+        { "from": "retro", "to": "writing", "label": "writes with", "style": "dashed" },
+        { "from": "retro", "to": "kind" },
+        { "from": "kind", "to": "check", "label": "mechanical" },
+        { "from": "kind", "to": "standard", "label": "judgement" },
+        { "from": "kind", "to": "pointer", "label": "navigation" },
+        { "from": "check", "to": "precommit", "label": "no guardrail yet", "style": "dashed" },
+        { "from": "check", "to": "guardrails", "label": "destructive git", "style": "dashed" },
+        { "from": "standard", "to": "review" },
+        { "from": "pointer", "to": "writing" }
+      ],
+      "tips": [
+        "Default to building the check over writing the rule.",
+        "AGENTS.md and CLAUDE.md load into every agent's context. Keep them to navigation pointers.",
+        "Want a verdict on the code itself? That's code-review, not retro."
+      ]
+    },
+    {
+      "id": "understand",
+      "title": "Understand and learn",
+      "summary": "When a message, a word or a whole topic isn't landing.",
+      "sources": ["wait-what", "teach", "domain-modeling"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "Something doesn't make sense" },
+        { "id": "what", "kind": "decision", "label": "What's missing?" },
+        { "id": "wait-what", "kind": "skill", "skill": "wait-what", "note": "The last message didn't land. The agent re-pitches it in plain English with GLOSSARY.md terms." },
+        { "id": "domain", "kind": "skill", "skill": "domain-modeling", "note": "A term is fuzzy or overloaded, like \"account\" doing three jobs." },
+        { "id": "teach", "kind": "skill", "skill": "teach", "note": "A whole concept, learned over several sessions with this directory as the workspace." },
+        { "id": "grill", "kind": "skill", "skill": "grill-with-docs", "note": "The upfront cure: agree the shared language before the jargon arrives." }
+      ],
+      "edges": [
+        { "from": "start", "to": "what" },
+        { "from": "what", "to": "wait-what", "label": "a message" },
+        { "from": "what", "to": "domain", "label": "a word" },
+        { "from": "what", "to": "teach", "label": "a topic" },
+        { "from": "wait-what", "to": "grill", "label": "prevent it next time", "style": "dashed" },
+        { "from": "domain", "to": "grill", "label": "settle terms upfront", "style": "dashed" }
+      ],
+      "tips": ["wait-what works inside any other skill, mid-conversation."]
+    },
+    {
+      "id": "setup",
+      "title": "Set up a repo",
+      "summary": "Once per repo, before the first engineering flow.",
+      "sources": ["setup-matt-pocock-skills", "ask-matt"],
+      "nodes": [
+        { "id": "start", "kind": "step", "label": "A repo that hasn't used these skills yet" },
+        { "id": "setup", "kind": "skill", "skill": "setup-matt-pocock-skills", "note": "Pick the issue tracker, the triage label strings, and where docs live." },
+        { "id": "unsure", "kind": "decision", "label": "Not sure which flow fits?" },
+        { "id": "ask", "kind": "skill", "skill": "ask-matt", "note": "The router over every user-reachable skill." },
+        { "id": "go", "kind": "end", "label": "Pick a scenario on this map" }
+      ],
+      "edges": [
+        { "from": "start", "to": "setup" },
+        { "from": "setup", "to": "unsure" },
+        { "from": "unsure", "to": "ask", "label": "yes" },
+        { "from": "unsure", "to": "go", "label": "no" },
+        { "from": "ask", "to": "go" }
+      ],
+      "tips": ["Custom issue trackers work too; describe yours when setup asks."]
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# agent-kit
+
+My Claude Code setup as one plugin, **`cbg`**: multi-agent code review, PR
+tooling, daily work rituals, and helpers for the Claude setup itself. Also a
+[playbook](playbook/) on setting up repos so agents work well in them.
+
+## Install
+
+```sh
+claude plugin marketplace add cbritogonzalez/agent-kit
+claude plugin install cbg@cbg
+```
+
+Or inside a session: `/plugin marketplace add cbritogonzalez/agent-kit`, then
+`/plugin install cbg@cbg`. Auto-update is off for third-party marketplaces;
+turn it on under `/plugin` → Marketplaces, or run `claude plugin update cbg@cbg`.
+
+To have every machine install it on its own, add this to `~/.claude/settings.json`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "cbg": { "source": { "source": "github", "repo": "cbritogonzalez/agent-kit" } }
+  },
+  "enabledPlugins": { "cbg@cbg": true }
+}
+```
+
+For Claude Code on the web, add the plugin to your account at
+claude.ai/customize/plugins.
+
+### Options
+
+Set with `/plugin` → `cbg` → Configure options, or `claude plugin configure cbg@cbg`.
+
+| Option | Used by | Empty means |
+| --- | --- | --- |
+| `work_repo` | standup, fill-everhour | the current directory's git repo |
+| `linear_team` | create-linear-task | ask each time |
+
+## What's inside
+
+### Code review
+
+| | |
+| --- | --- |
+| `/cbg:multi-review [pr\|branch\|range]` | Up to nine specialist reviewers in parallel, a gaps check, then one report with a verdict |
+| `/cbg:verify-review [pr] [B1 M3 \| majors \| all]` | Proves the chosen findings (failing repro or full trace) and posts them as one GitHub review, after asking |
+| agents `cbg:review-*` | correctness, security, testing, design, readability, performance, data-compat, operability, frontend |
+
+### Pull requests
+
+| | |
+| --- | --- |
+| `/cbg:pr-body [pr]` | Writes the PR description: summary, evidence, merge danger, the outcome of every review finding. Uses the repo's template when there is one |
+| `/cbg:shrink-pr [pr]` | Cuts a PR down to the smallest diff that still meets its goal |
+| agents `cbg:merge-door`, `cbg:merge-blast-radius` | Read-only: can a revert undo this, and what breaks if it's wrong |
+| hook `require-pr-attribution` | Blocks `gh` PR or issue comments that lack the Claude Code footer |
+
+### Work rituals
+
+| | |
+| --- | --- |
+| `/cbg:standup` | Yesterday and today from commits, PRs, reviews and Linear |
+| `/cbg:fill-everhour` | Fills a week's Everhour timesheet from the same sources, 8h a day on Linear tickets |
+| `/cbg:create-linear-task` | A Linear issue in the Context / Goal / Scope / Acceptance template |
+
+### Claude setup
+
+| | |
+| --- | --- |
+| `/cbg:config-page` | Rebuilds an artifact that lists every hook, skill, agent, MCP server, plugin and memory on this machine. Secrets are dropped |
+| `/cbg:skill-flow-map` | Rebuilds an interactive map of which `mattpocock/skills` skill to use, and in what order |
+| `/cbg:ask` | Answers questions about a codebase or in general, read-only and with evidence |
+
+Skills that keep state (`config-page`, `skill-flow-map`) write it to
+`~/.claude/plugins/data/`, so it survives plugin updates.
+
+## Develop
+
+```sh
+claude --plugin-dir ./plugin            # load from this checkout; /reload-plugins after edits
+claude plugin validate .                # marketplace + plugin manifests
+claude plugin validate ./plugin
+bash plugin/hooks/require-pr-attribution.test.sh
+```
+
+For daily use from the checkout itself, add it as a local marketplace. Edits
+then apply on the next session start, without a push:
+
+```sh
+claude plugin marketplace add ~/personal/agent-kit
+```
+
+## Layout
+
+```
+.claude-plugin/marketplace.json   marketplace "cbg"
+plugin/
+├─ .claude-plugin/plugin.json     plugin "cbg", user options
+├─ skills/                        one folder per skill
+├─ agents/                        review-*, merge-door, merge-blast-radius
+└─ hooks/                         hooks.json, the hook and its tests
+playbook/                         notes for people, not loaded by Claude
+```

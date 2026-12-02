@@ -1,0 +1,20 @@
+{
+  "name": "cbg",
+  "description": "Code review, PR tooling, work rituals and Claude setup helpers.",
+  "author": { "name": "cbritogonzalez", "url": "https://github.com/cbritogonzalez" },
+  "repository": "https://github.com/cbritogonzalez/agent-kit",
+  "license": "MIT",
+  "keywords": ["code-review", "pull-requests", "standup", "linear", "everhour"],
+  "userConfig": {
+    "work_repo": {
+      "type": "directory",
+      "title": "Work repository",
+      "description": "Repo that standup and fill-everhour read commits and PRs from. Empty: the current directory's git repo."
+    },
+    "linear_team": {
+      "type": "string",
+      "title": "Default Linear team",
+      "description": "Team key or name that create-linear-task files issues in, e.g. APP. Empty: ask."
+    }
+  }
+}

@@ -1,0 +1,413 @@
+<title>Claude Code Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a layered config manifest. Settings layers run left to right in precedence order;
+   every row below carries a chip naming the layer it came from. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --sunk: #eaeef3;
+  --fg: #1a1f2b;
+  --muted: #5a6376;
+  --line: #dbe1e9;
+  --accent: #0f766e;
+  --l-user: #4357b8;
+  --l-project: #0f766e;
+  --l-local: #a86200;
+  --l-plugin: #8246b8;
+  --l-cloud: #b8325a;
+  --ok: #1f7a3d;
+  --off: #9aa2b1;
+  --warn: #a86200;
+  --font-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191d25; --sunk: #222733; --fg: #e5e8ef; --muted: #9aa3b5; --line: #2b3240;
+    --accent: #3fb8ac; --l-user: #8796ef; --l-project: #3fb8ac; --l-local: #e0a23a; --l-plugin: #b88ae6; --l-cloud: #ec7a9b;
+    --ok: #58c27d; --off: #5f6778; --warn: #e0a23a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191d25; --sunk: #222733; --fg: #e5e8ef; --muted: #9aa3b5; --line: #2b3240;
+  --accent: #3fb8ac; --l-user: #8796ef; --l-project: #3fb8ac; --l-local: #e0a23a; --l-plugin: #b88ae6; --l-cloud: #ec7a9b;
+  --ok: #58c27d; --off: #5f6778; --warn: #e0a23a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 64px; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+code, .mono { font-family: var(--font-mono); font-size: 12.5px; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; }
+.stamp { font-size: 13px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Precedence strip */
+.layers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.layer { padding: 12px 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 0; position: relative; }
+.layer:last-child { border-right: 0; }
+.layer .order { font-size: 11px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.layer code { color: var(--muted); overflow-wrap: anywhere; }
+.layer .name { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.layer.missing { opacity: 0.55; }
+.precedence { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+
+/* Tally tiles double as tab buttons */
+.tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.tab { all: unset; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; transition: border-color .15s, background .15s; }
+.tab:hover { border-color: var(--muted); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tab .n { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.tab .l { font-size: 13px; color: var(--muted); }
+.tab[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+
+/* Panels */
+.panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.intro { color: var(--muted); margin: 0; max-width: 72ch; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.search { flex: 1 1 240px; min-width: 0; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; }
+.search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.filter { all: unset; cursor: pointer; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.filter[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); }
+.filter:focus-visible { outline: 2px solid var(--accent); }
+
+.rows { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.row { display: grid; grid-template-columns: minmax(160px, 260px) 1fr auto; gap: 6px 16px; padding: 11px 14px; border-top: 1px solid var(--line); align-items: start; }
+.row:first-child { border-top: 0; }
+.row > * { min-width: 0; }
+.row .title { font-weight: 600; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.row .desc { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.row .desc code { color: var(--fg); }
+.row .meta { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.row.is-off .title > span:first-child { color: var(--off); text-decoration: line-through; }
+.path { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+pre.cmd { margin: 6px 0 0; padding: 8px 10px; background: var(--sunk); border-radius: 6px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; color: var(--fg); white-space: pre-wrap; word-break: break-all; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.c-user { color: var(--l-user); } .c-project { color: var(--l-project); } .c-local { color: var(--l-local); }
+.c-plugin { color: var(--l-plugin); } .c-cloud { color: var(--l-cloud); }
+.pill { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--sunk); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pill.ok { color: var(--ok); } .pill.off { color: var(--off); } .pill.warn { color: var(--warn); }
+
+details.group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+details.group > summary { cursor: pointer; padding: 11px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; list-style: none; }
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+details.group[open] > summary::before { transform: rotate(90deg); }
+details.group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
+details.group .rows { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.empty { padding: 16px 14px; color: var(--muted); }
+
+.howto { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 13.5px; display: grid; gap: 6px; max-width: 80ch; }
+.howto strong { color: var(--fg); font-weight: 600; }
+
+@media (max-width: 640px) {
+  .row { grid-template-columns: 1fr; }
+  .row .meta { justify-content: flex-start; }
+  .layer { border-right: 0; border-bottom: 1px solid var(--line); }
+  .layer:last-child { border-bottom: 0; }
+  .stamp { text-align: left; }
+  h1 { font-size: 25px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Claude Code Setup</h1>
+      <p class="sub">Every hook, skill, agent, MCP server, plugin and memory configured on this machine, labelled with where it lives.</p>
+    </div>
+    <div class="stamp" id="stamp"></div>
+  </header>
+
+  <section>
+    <h2>Settings layers</h2>
+    <p class="precedence">Claude Code merges these left to right. When two layers set the same key, the one further right wins.</p>
+    <div class="layers" id="layers" style="margin-top:10px"></div>
+  </section>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Configuration sections"></nav>
+  <main id="panel" class="panel" role="tabpanel"></main>
+
+  <footer class="howto" id="howto"></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function sourceChip(src) {
+  if (!src) return "";
+  const [kind, rest] = src.includes(":") ? [src.split(":")[0], src.slice(src.indexOf(":") + 1)] : [src, ""];
+  const map = {
+    user: ["c-user", "User"],
+    "user (linked)": ["c-user", "User · linked pack"],
+    project: ["c-project", `Project · ${rest}`],
+    local: ["c-local", `Local · ${rest}`],
+    plugin: ["c-plugin", `Plugin · ${rest}`],
+    "claude.ai": ["c-cloud", "claude.ai sync"],
+  };
+  const [cls, label] = map[kind] || ["c-user", src];
+  return `<span class="chip ${cls}">${esc(label)}</span>`;
+}
+
+// Plugin on/off per scope, so plugin-provided rows can show when they are disabled
+const pluginState = Object.fromEntries(DATA.plugins.map((p) => [p.name, p.effective]));
+function pluginOffNote(source) {
+  if (!source?.startsWith("plugin:")) return null;
+  const eff = pluginState[source.slice(7)] || {};
+  const off = Object.entries(eff).filter(([, v]) => v === false).map(([k]) => k);
+  const on = Object.entries(eff).filter(([, v]) => v === true);
+  if (!off.length) return null;
+  return { all: on.length === 0, where: off };
+}
+
+function skillState(s) {
+  const offs = s.overrides.filter((o) => o.mode !== "on");
+  if (offs.length) return { off: offs.some((o) => o.mode === "off"), label: offs.map((o) => `${o.mode} in ${o.layer.split(":")[1] || "all projects"}`).join(", ") };
+  const p = pluginOffNote(s.source);
+  if (p) return { off: p.all, label: `plugin off in ${p.where.join(", ")}` };
+  return { off: false, label: "" };
+}
+
+function row({ title, sub = "", desc = "", meta = "", off = false }) {
+  return `<div class="row${off ? " is-off" : ""}"><div class="title"><span>${title}</span>${sub}</div><div class="desc">${desc}</div><div class="meta">${meta}</div></div>`;
+}
+const rows = (items, fn, emptyText) =>
+  `<div class="rows">${items.length ? items.map(fn).join("") : `<div class="empty">${esc(emptyText)}</div>`}</div>`;
+
+/* ---------- Panels ---------- */
+
+const EVENT_HELP = {
+  SessionStart: "when a session starts or resumes",
+  SessionEnd: "when a session ends",
+  PreToolUse: "before a tool runs; can block it",
+  PostToolUse: "after a tool succeeds",
+  Stop: "when Claude finishes a turn",
+  UserPromptSubmit: "when you send a message",
+  Notification: "when Claude Code sends a notification",
+  PreCompact: "before the conversation is compacted",
+};
+
+function hooksPanel() {
+  const byEvent = {};
+  DATA.hooks.forEach((h) => (byEvent[h.event] ||= []).push(h));
+  const groups = Object.entries(byEvent).sort(([a], [b]) => a.localeCompare(b));
+  return `<p class="intro">Shell commands Claude Code runs on lifecycle events. Review or disable them any time with <code>/hooks</code>.</p>` +
+    (groups.length ? groups.map(([event, hs]) => `
+      <details class="group" open>
+        <summary><strong>${esc(event)}</strong><span class="count">${esc(EVENT_HELP[event] || "")}</span><span class="count">· ${hs.length}</span></summary>
+        ${rows(hs, (h) => {
+          const p = pluginOffNote(h.layer);
+          return row({
+            title: h.matcher ? `matches <code>${esc(h.matcher)}</code>` : "every time",
+            sub: `<span class="path">${esc(h.source)}</span>`,
+            desc: `<pre class="cmd">${esc(h.body)}</pre>`,
+            meta: sourceChip(h.layer) + (h.type !== "command" ? `<span class="pill">${esc(h.type)}</span>` : "") +
+              (h.timeout ? `<span class="pill">${h.timeout}s timeout</span>` : "") + (p ? `<span class="pill off">plugin off in ${esc(p.where.join(", "))}</span>` : ""),
+            off: p?.all,
+          });
+        }, "")}
+      </details>`).join("") : rows([], null, "No hooks configured."));
+}
+
+const SKILL_SOURCE_ORDER = (src) =>
+  src.startsWith("project:") ? 0 : src === "user" ? 1 : src === "claude.ai" ? 2 : src === "user (linked)" ? 3 : 4;
+const SKILL_GROUP_TITLE = (src) =>
+  src.startsWith("project:") ? `Project skills · ${src.slice(8)}` :
+  src === "user" ? "Your skills" :
+  src === "user (linked)" ? "Linked skill packs" :
+  src === "claude.ai" ? "Synced from claude.ai" :
+  src.startsWith("plugin:") ? `Plugin · ${src.slice(7)}` : src;
+const OPEN_LIMIT = 40;
+
+let skillQuery = "";
+let skillFilter = "all";
+function skillsPanel() {
+  const q = skillQuery.trim().toLowerCase();
+  const items = DATA.skills.filter((s) => {
+    const st = skillState(s);
+    if (skillFilter === "on" && st.off) return false;
+    if (skillFilter === "off" && !st.off) return false;
+    if (skillFilter === "used" && !s.usage) return false;
+    return !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q);
+  });
+  const bySource = {};
+  items.forEach((s) => (bySource[s.source] ||= []).push(s));
+  const groups = Object.entries(bySource).sort(([a], [b]) => SKILL_SOURCE_ORDER(a) - SKILL_SOURCE_ORDER(b) || a.localeCompare(b));
+  const filters = [["all", "All"], ["on", "Active"], ["off", "Turned off"], ["used", "Used at least once"]]
+    .map(([k, l]) => `<button class="filter" data-filter="${k}" aria-pressed="${skillFilter === k}">${l}</button>`).join("");
+  const body = groups.length ? groups.map(([src, ss]) => {
+    const offCount = ss.filter((s) => skillState(s).off).length;
+    return `<details class="group"${q || ss.length <= OPEN_LIMIT ? " open" : ""}>
+      <summary><strong>${esc(SKILL_GROUP_TITLE(src))}</strong>${sourceChip(src)}<span class="count">${ss.length}${offCount ? ` · ${offCount} off` : ""}</span></summary>
+      ${rows(ss.sort((a, b) => a.name.localeCompare(b.name)), (s) => {
+        const st = skillState(s);
+        return row({
+          title: esc(s.name),
+          sub: `<span class="path">${esc(s.path)}</span>`,
+          desc: esc(s.description) || "<em>No description</em>",
+          meta: (s.kind === "command" ? `<span class="pill">command</span>` : "") +
+            (s.userOnly ? `<span class="pill">you invoke only</span>` : "") +
+            (st.label ? `<span class="pill ${st.off ? "off" : "warn"}">${esc(st.label)}</span>` : "") +
+            (s.usage ? `<span class="pill ok">used ${s.usage}×</span>` : ""),
+          off: st.off,
+        });
+      }, "")}
+    </details>`;
+  }).join("") : rows([], null, "No skills match.");
+  return `<p class="intro">Skills Claude can load on demand, and slash commands. Big groups start collapsed; search opens them. Turn one off with <code>skillOverrides</code> in settings.</p>
+    <div class="toolbar"><input id="skill-q" class="search" type="search" placeholder="Search skills by name or description" value="${esc(skillQuery)}" aria-label="Search skills">${filters}</div>
+    <div class="panel" id="skill-groups">${body}</div>`;
+}
+
+function agentsPanel() {
+  return `<p class="intro">Subagents Claude can hand work to. Manage them with <code>/agents</code>.</p>` +
+    rows(DATA.agents, (a) => {
+      const p = pluginOffNote(a.source);
+      return row({
+        title: esc(a.name), sub: `<span class="path">${esc(a.path)}</span>`, desc: esc(a.description),
+        meta: sourceChip(a.source) + (a.model ? `<span class="pill">${esc(a.model)}</span>` : "") + (a.tools ? `<span class="pill">${esc(a.tools)}</span>` : "") +
+          (p ? `<span class="pill off">plugin off in ${esc(p.where.join(", "))}</span>` : ""),
+        off: p?.all,
+      });
+    }, "No agents configured.");
+}
+
+function mcpPanel() {
+  const cls = { on: "ok", plugin: "ok", off: "off", "not approved": "warn", "approved but not defined": "warn" };
+  return `<p class="intro">MCP servers defined in files on this machine. Connectors you added on claude.ai (such as Linear) are managed there and do not appear here. Check live connection status with <code>/mcp</code>.</p>` +
+    rows(DATA.mcp, (m) => {
+      const p = pluginOffNote(m.source);
+      const status = p?.all ? "off" : m.status === "plugin" ? "on" : m.status;
+      return row({
+        title: esc(m.name), sub: `<span class="path">${esc(m.file)}</span>`,
+        desc: m.endpoint ? `<code>${esc(m.endpoint)}</code>` : "",
+        meta: sourceChip(m.source) + `<span class="pill">${esc(m.type)}</span><span class="pill ${cls[status] || ""}">${esc(status)}</span>`,
+        off: status === "off",
+      });
+    }, "No MCP servers configured.");
+}
+
+function pluginsPanel() {
+  return `<p class="intro">Installed plugins and what each one adds. A plugin's on/off state follows the same layer order as settings. Manage them with <code>/plugin</code>.</p>` +
+    rows(DATA.plugins, (p) => {
+      const adds = Object.entries(p.counts).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.replace(/s$/, "") : k}`).join(" · ") || "Language server only";
+      const where = Object.entries(p.effective).map(([scope, v]) =>
+        `<span class="pill ${v === true ? "ok" : v === false ? "off" : ""}">${esc(scope)}: ${v === true ? "on" : v === false ? "off" : "unset"}</span>`).join("");
+      const setBy = p.enabledBy.map((e) => `${e.value ? "on" : "off"} in ${e.layer.replace(":", " · ")}`).join(", ");
+      return row({
+        title: esc(p.name), sub: `<span class="path">${esc(p.id)} · ${esc(p.version)}</span>`,
+        desc: `${esc(p.description)}<div style="margin-top:6px"><strong style="color:var(--fg);font-weight:600">Adds:</strong> ${esc(adds)}</div>` +
+          (setBy ? `<div class="path" style="margin-top:4px">Set ${esc(setBy)}</div>` : ""),
+        meta: where + (p.usage ? `<span class="pill ok">used ${p.usage}×</span>` : ""),
+        off: Object.values(p.effective).every((v) => v === false),
+      });
+    }, "No plugins installed.");
+}
+
+function settingsPanel() {
+  const perms = DATA.permissions.length ? `<h2 style="margin-top:8px">Permission rules</h2>` +
+    rows(DATA.permissions, (r) => row({ title: `<code>${esc(r.rule)}</code>`, desc: "", meta: sourceChip(r.layer) + `<span class="pill">${esc(r.kind)}</span>` }), "") :
+    `<h2 style="margin-top:8px">Permission rules</h2>` + rows([], null, "No allow, ask or deny rules in any settings file. Every permission decision is made per call.");
+  return `<p class="intro">Everything else in your settings files. Environment variable values are hidden.</p>` +
+    rows(DATA.settings, (s) => row({ title: `<code>${esc(s.key)}</code>`, desc: `<code>${esc(s.value)}</code>`, meta: sourceChip(s.layer) }), "No other settings.") + perms;
+}
+
+function memoryPanel() {
+  const byScope = {};
+  DATA.instructions.forEach((i) => (byScope[i.scope] ||= []).push(i));
+  const instr = Object.entries(byScope).map(([scope, files]) => `
+    <details class="group" open><summary><strong>Instruction files · ${esc(scope)}</strong><span class="count">${files.length}</span></summary>
+    ${rows(files, (f) => row({ title: `<code>${esc(f.rel)}</code>`, sub: `<span class="path">${esc(f.path)}</span>`, desc: "", meta: `<span class="pill${f.lines ? "" : " warn"}">${f.lines ? `${f.lines} lines` : "empty"}</span>` }), "")}
+    </details>`).join("");
+  const byProject = {};
+  DATA.memory.forEach((m) => (byProject[m.project] ||= []).push(m));
+  const mem = Object.entries(byProject).map(([proj, ms]) => `
+    <details class="group" open><summary><strong>Auto-memory · ${esc(proj)}</strong><span class="count">${ms.length}</span></summary>
+    ${rows(ms, (m) => row({ title: esc(m.name), sub: `<span class="path">${esc(m.path)}</span>`, desc: esc(m.description), meta: m.type ? `<span class="pill">${esc(m.type)}</span>` : "" }), "")}
+    </details>`).join("");
+  return `<p class="intro">Instruction files Claude reads at the start of a session, and the facts it has saved to memory. Open and edit them with <code>/memory</code>.</p>${instr}${mem || rows([], null, "No saved memories.")}`;
+}
+
+const TABS = [
+  ["hooks", "Hooks", () => DATA.hooks.length, hooksPanel],
+  ["skills", "Skills & commands", () => DATA.skills.length, skillsPanel],
+  ["agents", "Agents", () => DATA.agents.length, agentsPanel],
+  ["mcp", "MCP servers", () => DATA.mcp.length, mcpPanel],
+  ["plugins", "Plugins", () => DATA.plugins.length, pluginsPanel],
+  ["settings", "Settings", () => DATA.settings.length + DATA.permissions.length, settingsPanel],
+  ["memory", "Instructions & memory", () => DATA.instructions.length + DATA.memory.length, memoryPanel],
+];
+
+/* ---------- Shell ---------- */
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const fromHash = location.hash.slice(1);
+let current = TABS.some((t) => t[0] === fromHash) ? fromHash : store.get("cfg-tab") || "hooks";
+if (!TABS.some((t) => t[0] === current)) current = "hooks";
+
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = TABS.map(([id, label, count]) =>
+    `<button class="tab" role="tab" id="tab-${id}" data-tab="${id}" aria-selected="${id === current}"><span class="n">${count()}</span><span class="l">${label}</span></button>`).join("");
+}
+function renderPanel() {
+  const tab = TABS.find((t) => t[0] === current);
+  const el = document.getElementById("panel");
+  el.setAttribute("aria-labelledby", `tab-${current}`);
+  el.innerHTML = tab[3]();
+}
+
+function renderStatic() {
+  const m = DATA.meta;
+  const when = new Date(m.generatedAt);
+  document.getElementById("stamp").innerHTML =
+    `Snapshot ${esc(when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }))}<br>` +
+    `${m.claudeVersion ? `Claude Code ${esc(m.claudeVersion)} · ` : ""}<span class="mono">${esc(m.fingerprint)}</span>`;
+  document.getElementById("layers").innerHTML = DATA.layers.map((l, i) => {
+    const kind = l.id.split(":")[0];
+    return `<div class="layer${l.exists ? "" : " missing"}"><span class="order">${i + 1} · ${esc(l.scope)}</span>
+      <span class="name">${sourceChip(l.id)}</span><code>${esc(l.path)}</code>${l.exists ? "" : `<span class="path">not created</span>`}</div>`;
+  }).join("");
+  document.getElementById("howto").innerHTML =
+    `<div><strong>Keeping this page current.</strong> This page changes only when you ask. Run <code>/config-page</code> in Claude Code to rebuild it from <code>${esc(m.builder)}</code> and republish it at this link.</div>`;
+}
+
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) {
+    current = tab.dataset.tab;
+    store.set("cfg-tab", current);
+    renderTabs();
+    renderPanel();
+    return;
+  }
+  const f = e.target.closest("[data-filter]");
+  if (f) { skillFilter = f.dataset.filter; renderPanel(); }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "skill-q") return;
+  skillQuery = e.target.value;
+  const pos = e.target.selectionStart;
+  renderPanel();
+  const input = document.getElementById("skill-q");
+  input.focus();
+  input.setSelectionRange(pos, pos);
+});
+
+renderStatic();
+renderTabs();
+renderPanel();
+</script>

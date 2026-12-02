@@ -1,0 +1,12 @@
+{
+  "name": "cbg",
+  "owner": { "name": "cbritogonzalez" },
+  "metadata": { "description": "Carlos Brito's Claude Code skills, agents and hooks." },
+  "plugins": [
+    {
+      "name": "cbg",
+      "source": "./plugin",
+      "description": "Code review, PR tooling, work rituals and Claude setup helpers."
+    }
+  ]
+}
