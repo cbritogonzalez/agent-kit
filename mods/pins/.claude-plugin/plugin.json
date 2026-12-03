@@ -1,0 +1,10 @@
+{
+  "name": "pins",
+  "version": "0.1.0",
+  "description": "Say \"pin that\" or run /pin and Claude summarizes the idea into a card in a side pane, with a button to jump back to where it was discussed",
+  "author": { "name": "cbritogonzalez", "url": "https://github.com/cbritogonzalez" },
+  "repository": "https://github.com/cbritogonzalez/agent-kit",
+  "license": "MIT",
+  "keywords": ["pane", "notes", "summary", "mod"],
+  "types": "./types/index.d.ts"
+}

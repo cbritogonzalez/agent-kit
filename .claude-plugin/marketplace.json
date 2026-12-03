@@ -1,12 +1,21 @@
 {
   "name": "cbg",
-  "owner": { "name": "cbritogonzalez" },
-  "metadata": { "description": "Carlos Brito's Claude Code skills, agents and hooks." },
+  "owner": {
+    "name": "cbritogonzalez"
+  },
+  "metadata": {
+    "description": "Carlos Brito's Claude Code skills, agents, hooks and mods."
+  },
   "plugins": [
     {
       "name": "cbg",
       "source": "./plugin",
       "description": "Code review, PR tooling, work rituals and Claude setup helpers."
+    },
+    {
+      "name": "pins",
+      "source": "./mods/pins",
+      "description": "A side pane of pinned idea summaries, with a jump back to where each was discussed."
     }
   ]
 }

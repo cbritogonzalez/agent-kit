@@ -1,7 +1,8 @@
 # agent-kit
 
 My Claude Code setup as one plugin, **`cbg`**: multi-agent code review, PR
-tooling, daily work rituals, and helpers for the Claude setup itself. Also a
+tooling, daily work rituals, and helpers for the Claude setup itself. Beside it,
+[mods](#mods) that change Claude Code's own interface, each its own plugin. Also a
 [playbook](playbook/) on setting up repos so agents work well in them.
 
 ## Install
@@ -9,6 +10,7 @@ tooling, daily work rituals, and helpers for the Claude setup itself. Also a
 ```sh
 claude plugin marketplace add cbritogonzalez/agent-kit
 claude plugin install cbg@cbg
+claude plugin install pins@cbg      # optional: the pins pane, see Mods
 ```
 
 Or inside a session: `/plugin marketplace add cbritogonzalez/agent-kit`, then
@@ -22,7 +24,7 @@ To have every machine install it on its own, add this to `~/.claude/settings.jso
   "extraKnownMarketplaces": {
     "cbg": { "source": { "source": "github", "repo": "cbritogonzalez/agent-kit" } }
   },
-  "enabledPlugins": { "cbg@cbg": true }
+  "enabledPlugins": { "cbg@cbg": true, "pins@cbg": true }
 }
 ```
 
@@ -73,6 +75,15 @@ Set with `/plugin` → `cbg` → Configure options, or `claude plugin configure 
 | `/cbg:skill-flow-map` | Rebuilds an interactive map of which `mattpocock/skills` skill to use, and in what order |
 | `/cbg:ask` | Answers questions about a codebase or in general, read-only and with evidence |
 
+## Mods
+
+Mods are hooks modules: TypeScript that draws panes and adds commands and tools.
+Each is a plugin of its own in `mods/`, installed by name from this marketplace.
+
+| | |
+| --- | --- |
+| [`pins`](mods/pins/) | Say "pin that" or run `/pin [topic]`: Claude summarizes the idea into a card in a side pane, with **Jump to this point** back to where it was discussed. `/pins` opens the pane |
+
 Skills that keep state (`config-page`, `skill-flow-map`) write it to
 `~/.claude/plugins/data/`, so it survives plugin updates.
 
@@ -83,6 +94,8 @@ claude --plugin-dir ./plugin            # load from this checkout; /reload-plugi
 claude plugin validate .                # marketplace + plugin manifests
 claude plugin validate ./plugin
 bash plugin/hooks/require-pr-attribution.test.sh
+claude --plugin-dir ./mods/pins         # a mod; it reloads as its files change
+claude plugin validate ./mods/pins && claude plugin test ./mods/pins
 ```
 
 For daily use from the checkout itself, add it as a local marketplace. Edits
@@ -101,5 +114,7 @@ plugin/
 ├─ skills/                        one folder per skill
 ├─ agents/                        review-*, merge-door, merge-blast-radius
 └─ hooks/                         hooks.json, the hook and its tests
+mods/
+└─ pins/                          plugin "pins": hooks module, contract, tests
 playbook/                         notes for people, not loaded by Claude
 ```
