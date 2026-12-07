@@ -11,9 +11,12 @@ scrolls the chat back to the message where the idea was first proposed, and
 | "pin that" | Pins the latest idea under discussion |
 | `/pin [topic]` | The same as a command; name a topic to pin that instead |
 | `/pins` | Opens the pane |
+| `ctrl+x p` | Opens or closes the side panel: this pane beside the task-graph mod's, even with no pins |
 
-Pins belong to the session. The pane opens by itself on the first pin when the
-terminal is at least 144 columns wide; otherwise use `/pins`.
+Pins belong to the conversation: `--resume`, `/resume` or a fork brings them
+back, a rewind restores the pins of that point, and `/clear` starts empty. The
+pane opens by itself on the first pin when the terminal is at least 144 columns
+wide; otherwise use `/pins` or `ctrl+x p`.
 
 ## How it works
 

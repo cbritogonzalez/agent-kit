@@ -8,6 +8,9 @@ const PANE_TITLE = 'Pins'
 const TOOL = 'pin'
 const TOOL_CALLED_AS = 'mcp__pins__pin'
 const ROWS_SEARCHED = 1000
+// Opens or closes the side panel: this pane and the task-graph mod's.
+const PANEL_CHORD = 'ctrl+x p'
+const PANEL = { plugin: 'task-graph', key: 'panel' } as const
 
 // Change the tag when Pin's fields change: it declines what an earlier version stored.
 const pins = atom({ plugin: 'pins', key: 'pins' } as const, [], { shape: 'pins-1' })
@@ -100,6 +103,16 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // The task-graph mod keeps whether the panel is open and flips it once the key has gone on.
+  // Its hook runs above this one and passes the key down before it opens its own pane, so this
+  // one opens first and the task graph's tab, opened with focus, ends up in front.
+  on('ui.key', { key: PANEL_CHORD, plugin: '*' }, async ($, e, next) => {
+    if (await read($, PANEL)) void $.ui.close({ id: PANE })
+    else void openPane($)
+
+    return next(e)
+  })
+
   on('command.run', { command: 'pins' }, async $ => {
     await openPane($)
     const count = (await read($, pins)).length
@@ -131,7 +144,8 @@ export const register: Register = on => {
     const pinnedAt = await $.clock.now()
     const pin: Pin = { id: `${pinnedAt}-${Math.random().toString(36).slice(2, 8)}`, title, summary, messageUuid: found.uuid, pinnedAt }
 
-    await update($, pins, list => [...list, pin])
+    // Every write keeps the list with the conversation: one without `lasts` stops it coming back.
+    await update($, pins, list => [...list, pin], { lasts: 'transcript' })
     void openPane($)
 
     // A registered tool's result reaches the model as text.
@@ -167,7 +181,7 @@ export const register: Register = on => {
                 key={`unpin-${pin.id}`}
                 label="Unpin"
                 dimColor
-                onPress={() => update($, pins, all => all.filter(one => one.id !== pin.id))}
+                onPress={() => update($, pins, all => all.filter(one => one.id !== pin.id), { lasts: 'transcript' })}
               />
             </Box>
           </Box>

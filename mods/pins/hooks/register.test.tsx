@@ -53,6 +53,7 @@ test('a pin anchors to the quoted reply', async ($, on) => {
   }
 
   expect(written.join()).toContain('"messageUuid":"a1"')
+  expect(written.join()).toContain('"lasts":"transcript"')
 })
 
 test('an anchor that matches nothing falls back to the last reply before the prompt', async ($, on) => {
@@ -73,7 +74,13 @@ test('an anchor that matches nothing falls back to the last reply before the pro
   expect(written.join()).toContain('"messageUuid":"a2"')
 })
 
-test('Unpin removes the card', async ($, on) => {
+test('Unpin removes the card and keeps the list with the conversation', async ($, on) => {
+  const written: { lasts?: string }[] = []
+  on('state.set', { plugin: 'pins' }, (_, e, next) => {
+    written.push(e)
+
+    return next(e)
+  })
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.now', () => ({ value: 1_000 }))
   on('session.messages', () => ({ value: ROWS }))
@@ -84,6 +91,7 @@ test('Unpin removes the card', async ($, on) => {
   await ui.press({ key: String(unpin?.key) })
 
   expect((await ui.find({ type: 'Text', text: /No pins yet/ }))?.text).toBe('No pins yet.')
+  expect(written.at(-1)?.lasts).toBe('transcript')
   await ui.unmount()
 })
 
@@ -108,3 +116,4 @@ test('/pin asks Claude to pin the latest idea, or the topic typed after it', asy
   expect(sent[0]).toContain('Pin that: the latest idea')
   expect(sent[1]).toContain('Pin this: the caching plan.')
 })
+
