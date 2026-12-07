@@ -1,0 +1,10 @@
+{
+  "name": "task-graph",
+  "version": "0.1.0",
+  "description": "A pane beside the chat that draws the current task's steps as a graph; select a step to read what was done in it",
+  "author": { "name": "cbritogonzalez", "url": "https://github.com/cbritogonzalez" },
+  "repository": "https://github.com/cbritogonzalez/agent-kit",
+  "license": "MIT",
+  "keywords": ["pane", "status", "progress", "mod"],
+  "types": "./types/index.d.ts"
+}

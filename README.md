@@ -10,7 +10,8 @@ tooling, daily work rituals, and helpers for the Claude setup itself. Beside it,
 ```sh
 claude plugin marketplace add cbritogonzalez/agent-kit
 claude plugin install cbg@cbg
-claude plugin install pins@cbg      # optional: the pins pane, see Mods
+claude plugin install pins@cbg         # optional: the pins pane, see Mods
+claude plugin install task-graph@cbg   # optional: the task status pane, see Mods
 ```
 
 Or inside a session: `/plugin marketplace add cbritogonzalez/agent-kit`, then
@@ -83,6 +84,7 @@ Each is a plugin of its own in `mods/`, installed by name from this marketplace.
 | | |
 | --- | --- |
 | [`pins`](mods/pins/) | Say "pin that" or run `/pin [topic]`: Claude summarizes the idea into a card in a side pane, with **Jump to this point** back to where it was discussed. `/pins` opens the pane |
+| [`task-graph`](mods/task-graph/) | A **Task status** pane: Claude keeps the task it is on drawn as a graph of its steps; select one to read what was done in it. `/status-graph` opens it; `ctrl+x p` opens or closes it with the pins pane |
 
 Skills that keep state (`config-page`, `skill-flow-map`) write it to
 `~/.claude/plugins/data/`, so it survives plugin updates.
@@ -115,6 +117,7 @@ plugin/
 ├─ agents/                        review-*, merge-door, merge-blast-radius
 └─ hooks/                         hooks.json, the hook and its tests
 mods/
-└─ pins/                          plugin "pins": hooks module, contract, tests
+├─ pins/                          plugin "pins": hooks module, contract, tests
+└─ task-graph/                    plugin "task-graph": hooks module, contract, tests
 playbook/                         notes for people, not loaded by Claude
 ```

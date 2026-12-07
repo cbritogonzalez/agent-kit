@@ -16,6 +16,11 @@
       "name": "pins",
       "source": "./mods/pins",
       "description": "A side pane of pinned idea summaries, with a jump back to where each was discussed."
+    },
+    {
+      "name": "task-graph",
+      "source": "./mods/task-graph",
+      "description": "A side pane that draws the current task's steps as a graph, with what was done in each."
     }
   ]
 }
