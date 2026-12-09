@@ -65,6 +65,7 @@ Set with `/plugin` → `cbg` → Configure options, or `claude plugin configure 
 | | |
 | --- | --- |
 | `/cbg:standup` | Yesterday and today from commits, PRs, reviews and Linear |
+| `/cbg:catch-up-session [session-id]` | This session only: what got done, where it stands, what waits on you, what is not pushed, what is still running |
 | `/cbg:fill-everhour` | Fills a week's Everhour timesheet from the same sources, 8h a day on Linear tickets |
 | `/cbg:create-linear-task` | A Linear issue in the Context / Goal / Scope / Acceptance template |
 
