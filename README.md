@@ -84,8 +84,8 @@ Each is a plugin of its own in `mods/`, installed by name from this marketplace.
 
 | | |
 | --- | --- |
-| [`pins`](mods/pins/) | Say "pin that" or run `/pin [topic]`: Claude summarizes the idea into a card in a side pane, with **Jump to this point** back to where it was discussed. `/pins` opens the pane |
-| [`task-graph`](mods/task-graph/) | A **Task status** pane: Claude keeps the task it is on drawn as a graph of its steps; select one to read what was done in it. `/status-graph` opens it; `ctrl+x p` opens or closes it with the pins pane |
+| [`pins`](mods/pins/) | Say "pin that" or run `/pin [topic]`: Claude summarizes the idea into a card in a side pane, with **Jump to this point** back to where it was discussed. `/pins` shows or hides the pane |
+| [`task-graph`](mods/task-graph/) | A **Task status** pane: Claude keeps the task it is on drawn as a graph of its steps; select one to read what was done in it. `/status-graph` shows or hides it; `/panel` shows or hides it with the pins pane |
 
 Skills that keep state (`config-page`, `skill-flow-map`) write it to
 `~/.claude/plugins/data/`, so it survives plugin updates.

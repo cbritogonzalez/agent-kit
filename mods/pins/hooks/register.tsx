@@ -8,9 +8,6 @@ const PANE_TITLE = 'Pins'
 const TOOL = 'pin'
 const TOOL_CALLED_AS = 'mcp__pins__pin'
 const ROWS_SEARCHED = 1000
-// Opens or closes the side panel: this pane and the task-graph mod's.
-const PANEL_CHORD = 'ctrl+x p'
-const PANEL = { plugin: 'task-graph', key: 'panel' } as const
 
 // Change the tag when Pin's fields change: it declines what an earlier version stored.
 const pins = atom({ plugin: 'pins', key: 'pins' } as const, [], { shape: 'pins-1' })
@@ -69,6 +66,14 @@ const findAnchorRow = (rows: readonly SessionMessage[], anchor: string) => {
 
 const openPane = ($: EngineInterface) => $.ui.open({ id: PANE, title: PANE_TITLE })
 
+/** `/pins` takes `open` or `close`, which the task-graph mod's `/panel` sends; nothing toggles. */
+const wishOf = (args: string) => {
+  const word = args.trim().toLowerCase()
+  if (word === '') return 'toggle'
+
+  return word === 'open' || word === 'close' ? word : null
+}
+
 const jumpTo = async ($: EngineInterface, pin: Pin) => {
   if (!pin.messageUuid) {
     $.ui.toast('This pin has no message to jump to.')
@@ -84,7 +89,11 @@ const jumpTo = async ($: EngineInterface, pin: Pin) => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'pins', description: 'Show the pinned summaries of this session' })
+    await $.command.register({
+      name: 'pins',
+      description: 'Show or hide the pinned summaries of this session',
+      argumentHint: '[open|close]',
+    })
     await $.command.register({
       name: 'pin',
       description: 'Pin a summary of the latest idea, or of the topic you name, to the Pins pane',
@@ -103,18 +112,20 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The task-graph mod keeps whether the panel is open and flips it once the key has gone on.
-  // Its hook runs above this one and passes the key down before it opens its own pane, so this
-  // one opens first and the task graph's tab, opened with focus, ends up in front.
-  on('ui.key', { key: PANEL_CHORD, plugin: '*' }, async ($, e, next) => {
-    if (await read($, PANEL)) void $.ui.close({ id: PANE })
-    else void openPane($)
+  // A toggle shows the pane unless it is the one in front: one behind a tab comes forward.
+  on('command.run', { command: 'pins' }, async ($, e) => {
+    const wish = wishOf(e.args ?? '')
+    if (wish === null) return { text: 'Usage: /pins [open|close]' }
 
-    return next(e)
-  })
+    const isShown = (await $.ui.panes()).some(pane => pane.id === PANE && pane.isShown)
+    if (wish === 'close' || (wish === 'toggle' && isShown)) {
+      await $.ui.close({ id: PANE })
 
-  on('command.run', { command: 'pins' }, async $ => {
-    await openPane($)
+      return { text: 'Pins pane closed.' }
+    }
+
+    // `focus` raises it over the task graph's tab when the person asked for this pane alone.
+    await $.ui.open({ id: PANE, title: PANE_TITLE, ...(wish === 'toggle' && { focus: true }) })
     const count = (await read($, pins)).length
 
     return { text: count === 0 ? 'No pins yet: say "pin that" after an idea.' : `Pins pane opened (${count}).` }

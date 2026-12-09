@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { Plan, Step, StepState } from '../types'
 
@@ -15,8 +15,9 @@ const EMBEDDED_CHROME_ROWS = 5
 const RULE = '─'
 const MAX_KEPT_PLANS = 20
 const TICKET_ID = /\bAPP-\d+\b/i
-// Opens or closes the side panel: this pane and the pins mod's.
-const PANEL_CHORD = 'ctrl+x p'
+// Opens or closes both side panes: this one and the pins mod's.
+const PANEL_COMMAND = 'panel'
+const PINS_COMMAND = 'pins'
 
 // Change a tag when its value's fields change: it declines what an earlier version stored.
 const plan = atom({ plugin: 'task-graph', key: 'plan' } as const, null, { shape: 'plan-2' })
@@ -26,7 +27,6 @@ const TICKET_LINKED = { plugin: 'linear-ticket', key: 'linked' } as const
 const selected = atom({ plugin: 'task-graph', key: 'selected' } as const, null, {
   shape: 'selected-1',
 })
-const panel = atom({ plugin: 'task-graph', key: 'panel' } as const, false, { shape: 'panel-1' })
 
 const STATES: readonly StepState[] = ['done', 'running', 'waiting', 'blocked', 'pending']
 
@@ -122,6 +122,32 @@ function inGraphOrder(steps: Step[]): { step: Step; depth: number; isLast: boole
   return out
 }
 
+type PaneWish = 'open' | 'close' | 'toggle'
+
+/** `/status-graph` and `/panel` take `open` or `close`; nothing toggles. */
+function wishOf(args: string): PaneWish | null {
+  const word = args.trim().toLowerCase()
+  if (word === '') return 'toggle'
+  return word === 'open' || word === 'close' ? word : null
+}
+
+async function paneOf($: EngineInterface) {
+  return (await $.ui.panes()).find(each => each.id === PANE)
+}
+
+/** `focus` raises a pane that sits behind another tab, such as the pins pane. */
+async function showPane($: EngineInterface): Promise<string> {
+  const opened = await $.ui.open({ id: PANE, title: PANE_TITLE, focus: true })
+  return opened.isPlaced
+    ? 'Task status pane shown.'
+    : `Task status pane is open but not drawn: ${opened.reason}`
+}
+
+async function closePane($: EngineInterface): Promise<string> {
+  await $.ui.close({ id: PANE })
+  return 'Task status pane closed.'
+}
+
 function counts(steps: Step[]): string {
   return STATES.map(state => [state, steps.filter(step => step.state === state).length] as const)
     .filter(([, count]) => count > 0)
@@ -133,7 +159,13 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'status-graph',
-      description: 'Show the current task as a graph of its steps',
+      description: 'Show or hide the current task as a graph of its steps',
+      argumentHint: '[open|close]',
+    })
+    await $.command.register({
+      name: PANEL_COMMAND,
+      description: 'Show or hide the side panes: Task status and Pins',
+      argumentHint: '[open|close]',
     })
     await $.tool.register({
       name: 'set_status',
@@ -169,36 +201,33 @@ export const register: Register = on => {
     }
   })
 
-  // The pins mod toggles its pane on the same chord from the same flag, so the flag flips
-  // only once the key has gone on: both decide from its value before the press.
-  // An open before `next` takes the key, and the pins hook beneath would never hear it.
-  on('ui.key', { key: PANEL_CHORD, plugin: '*' }, async ($, e, next) => {
-    const isOpen = await read($, panel)
-    const passed = await next(e)
-    if (isOpen) void $.ui.close({ id: PANE })
-    else void $.ui.open({ id: PANE, title: PANE_TITLE, focus: true })
-    await update($, panel, () => !isOpen)
-    return passed
+  // A toggle shows the pane unless it is the one in front: one behind a tab comes forward.
+  on('command.run', { command: 'status-graph' }, async ($, e) => {
+    const wish = wishOf(e.args)
+    if (wish === null) return { text: 'Usage: /status-graph [open|close]' }
+    const isShown = (await paneOf($))?.isShown === true
+    const isClosing = wish === 'close' || (wish === 'toggle' && isShown)
+    return { text: isClosing ? await closePane($) : await showPane($) }
   })
 
-  // The chord's own close is already counted; a close by hand or an unload is not.
-  on('ui.close', { id: PANE }, async ($, e, next) => {
-    const closed = await next(e)
-    if (e.origin.kind !== 'plugin') await update($, panel, () => false)
-    return closed
-  })
-
-  // Opening an id that is already open only retitles it; `focus` is what raises it over
-  // the other panes' tabs, such as the ticket pane.
-  on('command.run', { command: 'status-graph' }, async $ => {
-    const opened = await $.ui.open({ id: PANE, title: PANE_TITLE, focus: true })
-    await update($, panel, () => true)
-    if (!opened.isPlaced) return { text: `Task status pane is open but not drawn: ${opened.reason}` }
-    const pane = (await $.ui.panes()).find(each => each.id === PANE)
-    if (pane !== undefined && !pane.isShown) {
-      return { text: 'Task status pane is open behind another pane; select its tab to show it.' }
-    }
-    return { text: 'Task status pane shown.' }
+  // Both panes follow this one: open, even behind the pins tab, counts as the panel being open.
+  // The pins pane is the pins mod's to open, through its command, run once this one returns:
+  // a command run inside a hook would wait on the run that hook holds.
+  on('command.run', { command: PANEL_COMMAND }, async ($, e) => {
+    const wish = wishOf(e.args)
+    if (wish === null) return { text: `Usage: /${PANEL_COMMAND} [open|close]` }
+    const isOpen = (await paneOf($)) !== undefined
+    const isClosing = wish === 'close' || (wish === 'toggle' && isOpen)
+    $.clock.after(0, async () => {
+      const commands = await $.command.list()
+      if (!commands.some(each => each.name === PINS_COMMAND)) return
+      await $.command
+        .run({ command: PINS_COMMAND, args: isClosing ? 'close' : 'open' })
+        .catch(error => $.ui.toast(`Pins pane not ${isClosing ? 'closed' : 'opened'}: ${String(error)}`))
+    })
+    if (!isClosing) return { text: await showPane($) }
+    await closePane($)
+    return { text: 'Side panes closed.' }
   })
 
   on('tool.run', { tool: 'mcp__task-graph__set_status' }, async ($, e) => {

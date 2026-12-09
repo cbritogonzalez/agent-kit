@@ -1,5 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
+// The test runner has timers; a mod's own types leave them out.
+declare function setTimeout(fn: (value?: unknown) => void, ms: number): unknown
+
 const PANE = {
   plugin: 'task-graph',
   component: 'Pane',
@@ -103,45 +106,117 @@ test('a pinned ticket shows the plan it last had', async ($, on) => {
 })
 
 function commandEngine(on: any, opened: object, panes: object[]) {
-  on('command.register', () => ({ value: { command: 'status-graph' } }))
+  const calls: string[] = []
+  on('command.register', (_: unknown, e: any) => ({ value: { command: e.name } }))
   on('tool.register', () => ({ value: { tool: 'mcp__task-graph__set_status' } }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
-  on('ui.open', () => ({ value: opened }))
+  on('ui.open', (_: unknown, e: any) => {
+    calls.push(`open${e.focus ? ' focus' : ''}`)
+    return { value: opened }
+  })
+  on('ui.close', () => {
+    calls.push('close')
+    return { value: undefined }
+  })
   on('ui.panes', () => ({ value: panes }))
+  // A real timer fires once the hook that set it has returned.
+  on('clock.after', async () => {
+    await new Promise(resolve => setTimeout(resolve, TIMER_MS))
+    return { value: undefined }
+  })
+  on('command.list', () => ({ value: [{ name: 'pins' }] }))
+  on('ui.toast', (_: unknown, e: any) => {
+    calls.push(`toast ${JSON.stringify(e)}`)
+    return { value: undefined }
+  })
+  on('command.run', { command: 'pins' }, (_: unknown, e: any) => {
+    calls.push(`pins ${e.args}`)
+    return { text: '' }
+  })
+  return calls
 }
 
 // The person typing the command at an 80-column terminal.
-const TYPED = {
-  command: 'status-graph',
-  args: '',
-  origin: { kind: 'composer' },
-  presentation: { isFullscreen: false, columns: 80 },
-} as const
+const typed = (command: string, args = '') =>
+  ({
+    command,
+    args,
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  }) as const
+
+// `/panel` runs `/pins` from a `$.clock.after` timer, once its own run has returned.
+const TIMER_MS = 5
+const afterTimers = () => new Promise(resolve => setTimeout(resolve, TIMER_MS * 4))
 
 const OPEN_PANE = { id: 'task-graph', title: 'Task status', isFocused: false, isPlaced: true }
+const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
 
 test('/status-graph says why the pane is not drawn', async ($, on) => {
   commandEngine(on, { isPlaced: false, reason: 'no-surface' }, [])
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.session.start(START)
 
-  expect((await $.command.run(TYPED)).text).toBe(
+  expect((await $.command.run(typed('status-graph'))).text).toBe(
     'Task status pane is open but not drawn: no-surface',
   )
 })
 
-test('/status-graph says when the pane sits behind another tab', async ($, on) => {
-  commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: false }])
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+test('/status-graph opens a closed pane', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [])
+  await $.session.start(START)
 
-  expect((await $.command.run(TYPED)).text).toBe(
-    'Task status pane is open behind another pane; select its tab to show it.',
+  expect((await $.command.run(typed('status-graph'))).text).toBe('Task status pane shown.')
+  expect(calls).toEqual(['open focus'])
+})
+
+test('/status-graph brings a pane behind another tab to the front', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: false }])
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('status-graph'))).text).toBe('Task status pane shown.')
+  expect(calls).toEqual(['open focus'])
+})
+
+test('/status-graph closes a shown pane', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: true }])
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('status-graph'))).text).toBe('Task status pane closed.')
+  expect(calls).toEqual(['close'])
+})
+
+test('/status-graph open keeps a shown pane open', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: true }])
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('status-graph', 'open'))).text).toBe('Task status pane shown.')
+  expect(calls).toEqual(['open focus'])
+})
+
+test('/status-graph refuses an argument it does not know', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [])
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('status-graph', 'maybe'))).text).toBe(
+    'Usage: /status-graph [open|close]',
   )
+  expect(calls).toEqual([])
 })
 
-test('/status-graph confirms a shown pane', async ($, on) => {
-  commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: true }])
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+test('/panel opens both panes when the task graph is closed', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [])
+  await $.session.start(START)
 
-  expect((await $.command.run(TYPED)).text).toBe('Task status pane shown.')
+  expect((await $.command.run(typed('panel'))).text).toBe('Task status pane shown.')
+  await afterTimers()
+  expect(calls.sort()).toEqual(['open focus', 'pins open'])
 })
 
+test('/panel closes both panes when the task graph is open behind a tab', async ($, on) => {
+  const calls = commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: false }])
+  await $.session.start(START)
+
+  expect((await $.command.run(typed('panel'))).text).toBe('Side panes closed.')
+  await afterTimers()
+  expect(calls.sort()).toEqual(['close', 'pins close'])
+})

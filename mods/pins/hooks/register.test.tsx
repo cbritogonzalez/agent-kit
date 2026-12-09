@@ -117,3 +117,62 @@ test('/pin asks Claude to pin the latest idea, or the topic typed after it', asy
   expect(sent[1]).toContain('Pin this: the caching plan.')
 })
 
+
+function paneEngine(on: any, panes: object[]) {
+  const calls: string[] = []
+  on('ui.open', (_: unknown, e: any) => {
+    calls.push(`open${e.focus ? ' focus' : ''}`)
+    return { value: { isPlaced: true } }
+  })
+  on('ui.close', () => {
+    calls.push('close')
+    return { value: undefined }
+  })
+  on('ui.panes', () => ({ value: panes }))
+  return calls
+}
+
+const typed = (args = '') =>
+  ({
+    command: 'pins',
+    args,
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  }) as const
+
+const PINS_PANE = { id: 'pins', title: 'Pins', isFocused: false, isPlaced: true }
+
+test('/pins opens a closed pane in front', async ($, on) => {
+  const calls = paneEngine(on, [])
+
+  expect((await $.command.run(typed())).text).toBe('No pins yet: say "pin that" after an idea.')
+  expect(calls).toEqual(['open focus'])
+})
+
+test('/pins brings a pane behind another tab to the front', async ($, on) => {
+  const calls = paneEngine(on, [{ ...PINS_PANE, isShown: false }])
+
+  await $.command.run(typed())
+  expect(calls).toEqual(['open focus'])
+})
+
+test('/pins closes a shown pane', async ($, on) => {
+  const calls = paneEngine(on, [{ ...PINS_PANE, isShown: true }])
+
+  expect((await $.command.run(typed())).text).toBe('Pins pane closed.')
+  expect(calls).toEqual(['close'])
+})
+
+test('/pins open, as /panel sends it, leaves the task graph in front', async ($, on) => {
+  const calls = paneEngine(on, [])
+
+  await $.command.run(typed('open'))
+  expect(calls).toEqual(['open'])
+})
+
+test('/pins close closes a pane behind another tab', async ($, on) => {
+  const calls = paneEngine(on, [{ ...PINS_PANE, isShown: false }])
+
+  expect((await $.command.run(typed('close'))).text).toBe('Pins pane closed.')
+  expect(calls).toEqual(['close'])
+})

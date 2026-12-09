@@ -7,8 +7,8 @@ Claude needs from you to go on.
 
 | | |
 | --- | --- |
-| `/status-graph` | Opens the pane |
-| `ctrl+x p` | Opens or closes the side panel: this pane, with the pins mod's beside it as a tab |
+| `/status-graph [open\|close]` | Shows or hides the pane; a pane behind another tab comes to the front |
+| `/panel [open\|close]` | Shows or hides this pane and the pins mod's together |
 
 ## How it works
 
@@ -18,9 +18,10 @@ Claude needs from you to go on.
 - A plan can name the issue it is for as `ticket` (e.g. `APP-2562`), or the
   mod reads one from the task's name. The last 20 such plans are kept, and a
   ticket pane, if another mod has one open, shows the plan for its ticket.
-- `ctrl+x p` is shared with the pins mod. This hook runs above pins', so it
-  passes the key on first and flips the `panel` flag after: both decide from
-  the flag as it was before the press.
+- `/panel` decides from this pane alone: open, even behind the pins tab, closes
+  both; closed opens both. It sends `/pins open` or `/pins close` from a
+  `$.clock.after(0, …)` timer, as a command run inside a `command.run` hook
+  is refused. Without the pins mod loaded, it only moves this pane.
 
 ## Develop
 
