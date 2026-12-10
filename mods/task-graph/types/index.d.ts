@@ -32,6 +32,8 @@ declare module 'claude-code' {
       /** The last plan of each ticket, so pinning an earlier ticket shows where it stood. */
       plans: Shaped<Record<string, Plan>>
       selected: Shaped<string | null>
+      /** Whether the panel button last asked the side panes open; the pins mod follows each write. */
+      panel: boolean
     }
     // Owned by the linear-ticket mod: the ticket its pane shows, and whether it is linked.
     'linear-ticket': {

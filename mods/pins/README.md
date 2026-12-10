@@ -11,12 +11,12 @@ scrolls the chat back to the message where the idea was first proposed, and
 | "pin that" | Pins the latest idea under discussion |
 | `/pin [topic]` | The same as a command; name a topic to pin that instead |
 | `/pins [open\|close]` | Shows or hides the pane; a pane behind another tab comes to the front |
-| `/panel [open\|close]` | Shows or hides this pane and the task-graph mod's together (that mod's command) |
+| **◧ Show panel** button | Above the prompt: shows or hides this pane and the task-graph mod's together (that mod's button) |
 
 Pins belong to the conversation: `--resume`, `/resume` or a fork brings them
 back, a rewind restores the pins of that point, and `/clear` starts empty. The
 pane opens by itself on the first pin when the terminal is at least 144 columns
-wide; otherwise use `/pins` or `/panel`.
+wide; otherwise use `/pins` or the panel button.
 
 ## How it works
 

@@ -145,7 +145,7 @@ const PINS_PANE = { id: 'pins', title: 'Pins', isFocused: false, isPlaced: true 
 test('/pins opens a closed pane in front', async ($, on) => {
   const calls = paneEngine(on, [])
 
-  expect((await $.command.run(typed())).text).toBe('No pins yet: say "pin that" after an idea.')
+  expect((await $.command.run(typed())).text).toBeUndefined()
   expect(calls).toEqual(['open focus'])
 })
 
@@ -159,11 +159,11 @@ test('/pins brings a pane behind another tab to the front', async ($, on) => {
 test('/pins closes a shown pane', async ($, on) => {
   const calls = paneEngine(on, [{ ...PINS_PANE, isShown: true }])
 
-  expect((await $.command.run(typed())).text).toBe('Pins pane closed.')
+  expect((await $.command.run(typed())).text).toBeUndefined()
   expect(calls).toEqual(['close'])
 })
 
-test('/pins open, as /panel sends it, leaves the task graph in front', async ($, on) => {
+test('/pins open leaves the task graph in front', async ($, on) => {
   const calls = paneEngine(on, [])
 
   await $.command.run(typed('open'))
@@ -173,6 +173,6 @@ test('/pins open, as /panel sends it, leaves the task graph in front', async ($,
 test('/pins close closes a pane behind another tab', async ($, on) => {
   const calls = paneEngine(on, [{ ...PINS_PANE, isShown: false }])
 
-  expect((await $.command.run(typed('close'))).text).toBe('Pins pane closed.')
+  expect((await $.command.run(typed('close'))).text).toBeUndefined()
   expect(calls).toEqual(['close'])
 })

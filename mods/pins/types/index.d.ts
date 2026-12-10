@@ -11,5 +11,7 @@ export type Pin = {
 declare module 'claude-code' {
   interface PluginState {
     pins: { pins: Shaped<Pin[]> }
+    // Owned by the task-graph mod: written each time its panel button opens or closes the side panes.
+    'task-graph': { panel: boolean }
   }
 }

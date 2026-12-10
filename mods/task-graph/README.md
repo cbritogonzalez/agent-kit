@@ -8,7 +8,7 @@ Claude needs from you to go on.
 | | |
 | --- | --- |
 | `/status-graph [open\|close]` | Shows or hides the pane; a pane behind another tab comes to the front |
-| `/panel [open\|close]` | Shows or hides this pane and the pins mod's together |
+| **◧ Show panel** button | Above the prompt: shows or hides this pane and the pins mod's together |
 
 ## How it works
 
@@ -21,10 +21,11 @@ Claude needs from you to go on.
   mod reads one from the task's name. The last 20 such plans are kept in the
   mod's store, which every session shares, and a ticket pane, if another mod
   has one open, shows the plan for its ticket.
-- `/panel` decides from this pane alone: open, even behind the pins tab, closes
-  both; closed opens both. It sends `/pins open` or `/pins close` from a
-  `$.clock.after(0, …)` timer, as a command run inside a `command.run` hook
-  is refused. Without the pins mod loaded, it only moves this pane.
+- The panel button, drawn in the band above the prompt, decides from this pane
+  alone: open, even behind the pins tab, closes both; closed opens both. It
+  writes its `panel` state, which the pins mod's `state.set` hook follows, so
+  no `/pins` row lands in the transcript; without the pins mod loaded, it only
+  moves this pane. Its label follows the pane, the person's close key too.
 
 ### When the guidance does not arrive
 

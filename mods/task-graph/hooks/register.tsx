@@ -20,9 +20,8 @@ const EMBEDDED_CHROME_ROWS = 5
 const RULE = '─'
 const MAX_KEPT_PLANS = 20
 const TICKET_ID = /\bAPP-\d+\b/i
-// Opens or closes both side panes: this one and the pins mod's.
-const PANEL_COMMAND = 'panel'
-const PINS_COMMAND = 'pins'
+// The button above the prompt opens or closes both side panes: this one and the pins mod's.
+const PANEL_BUTTON = 'panel-toggle'
 
 // Change a tag when its value's fields change: it declines what an earlier version stored.
 const plan = atom({ plugin: 'task-graph', key: 'plan' } as const, null, { shape: 'plan-2' })
@@ -32,6 +31,8 @@ const TICKET_LINKED = { plugin: 'linear-ticket', key: 'linked' } as const
 const selected = atom({ plugin: 'task-graph', key: 'selected' } as const, null, {
   shape: 'selected-1',
 })
+// Running `/pins` would leave a command row in the transcript: the pins mod hears this write instead.
+const panel = atom({ plugin: 'task-graph', key: 'panel' } as const, false)
 
 const STATES: readonly StepState[] = ['done', 'running', 'waiting', 'blocked', 'pending']
 
@@ -167,7 +168,7 @@ function inGraphOrder(steps: Step[]): { step: Step; depth: number; isLast: boole
 
 type PaneWish = 'open' | 'close' | 'toggle'
 
-/** `/status-graph` and `/panel` take `open` or `close`; nothing toggles. */
+/** `/status-graph` takes `open` or `close`; nothing toggles. */
 function wishOf(args: string): PaneWish | null {
   const word = args.trim().toLowerCase()
   if (word === '') return 'toggle'
@@ -191,6 +192,18 @@ async function closePane($: EngineInterface): Promise<string> {
   return 'Task status pane closed.'
 }
 
+/**
+ * Both panes follow this one: open, even behind the pins tab, counts as the panel being open.
+ * The pins pane is the pins mod's to open, on hearing the `panel` write.
+ */
+async function togglePanel($: EngineInterface): Promise<void> {
+  const isClosing = (await paneOf($)) !== undefined
+  if (isClosing) await closePane($)
+  else await showPane($)
+  await update($, panel, () => !isClosing)
+  $.ui.invalidate('ui.render')
+}
+
 function counts(steps: Step[]): string {
   return STATES.map(state => [state, steps.filter(step => step.state === state).length] as const)
     .filter(([, count]) => count > 0)
@@ -206,11 +219,6 @@ export const register: Register = on => {
     await $.command.register({
       name: 'status-graph',
       description: 'Show or hide the current task as a graph of its steps',
-      argumentHint: '[open|close]',
-    })
-    await $.command.register({
-      name: PANEL_COMMAND,
-      description: 'Show or hide the side panes: Task status and Pins',
       argumentHint: '[open|close]',
     })
     await $.tool.register({
@@ -255,24 +263,33 @@ export const register: Register = on => {
     return { text: isClosing ? await closePane($) : await showPane($) }
   })
 
-  // Both panes follow this one: open, even behind the pins tab, counts as the panel being open.
-  // The pins pane is the pins mod's to open, through its command, run once this one returns:
-  // a command run inside a hook would wait on the run that hook holds.
-  on('command.run', { command: PANEL_COMMAND }, async ($, e) => {
-    const wish = wishOf(e.args)
-    if (wish === null) return { text: `Usage: /${PANEL_COMMAND} [open|close]` }
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    const { Box, Button } = $.ui.resolve(e)
     const isOpen = (await paneOf($)) !== undefined
-    const isClosing = wish === 'close' || (wish === 'toggle' && isOpen)
-    $.clock.after(0, async () => {
-      const commands = await $.command.list()
-      if (!commands.some(each => each.name === PINS_COMMAND)) return
-      await $.command
-        .run({ command: PINS_COMMAND, args: isClosing ? 'close' : 'open' })
-        .catch(error => $.ui.toast(`Pins pane not ${isClosing ? 'closed' : 'opened'}: ${String(error)}`))
-    })
-    if (!isClosing) return { text: await showPane($) }
-    await closePane($)
-    return { text: 'Side panes closed.' }
+    return (
+      <Box flexDirection="row" justifyContent="flex-end">
+        <Button
+          key={PANEL_BUTTON}
+          label={isOpen ? '◨ Hide panel' : '◧ Show panel'}
+          dimColor
+          onPress={() => togglePanel($)}
+        />
+      </Box>
+    )
+  })
+
+  // The button's label follows the pane however it opened or closed, the person's close key too.
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    const closed = await next(e)
+    $.ui.invalidate('ui.render')
+    return closed
+  })
+
+  on('ui.open', { id: PANE }, async ($, e, next) => {
+    const opened = await next(e)
+    $.ui.invalidate('ui.render')
+    return opened
   })
 
   on('tool.run', { tool: 'mcp__task-graph__set_status' }, async ($, e) => {

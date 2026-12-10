@@ -124,14 +124,9 @@ function commandEngine(on: any, opened: object, panes: object[]) {
     await new Promise(resolve => setTimeout(resolve, TIMER_MS))
     return { value: undefined }
   })
-  on('command.list', () => ({ value: [{ name: 'pins' }] }))
-  on('ui.toast', (_: unknown, e: any) => {
-    calls.push(`toast ${JSON.stringify(e)}`)
-    return { value: undefined }
-  })
-  on('command.run', { command: 'pins' }, (_: unknown, e: any) => {
-    calls.push(`pins ${e.args}`)
-    return { text: '' }
+  on('state.set', { plugin: 'task-graph', key: 'panel' }, (_: unknown, e: any, next: any) => {
+    calls.push(`panel ${e.value}`)
+    return next(e)
   })
   return calls
 }
@@ -145,9 +140,7 @@ const typed = (command: string, args = '') =>
     presentation: { isFullscreen: false, columns: 80 },
   }) as const
 
-// `/panel` runs `/pins` from a `$.clock.after` timer, once its own run has returned.
 const TIMER_MS = 5
-const afterTimers = () => new Promise(resolve => setTimeout(resolve, TIMER_MS * 4))
 
 const OPEN_PANE = { id: 'task-graph', title: 'Task status', isFocused: false, isPlaced: true }
 const START = { cwd: '/', surface: 'terminal', isInteractive: true } as const
@@ -203,20 +196,48 @@ test('/status-graph refuses an argument it does not know', async ($, on) => {
   expect(calls).toEqual([])
 })
 
-test('/panel opens both panes when the task graph is closed', async ($, on) => {
+const BAND = {
+  plugin: 'task-graph',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 10,
+    bodyColumns: 80,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+} as const
+
+test('the panel button opens both panes when the task graph is closed', async ($, on) => {
   const calls = commandEngine(on, { isPlaced: true }, [])
   await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
 
-  expect((await $.command.run(typed('panel'))).text).toBe('Task status pane shown.')
-  await afterTimers()
-  expect(calls.sort()).toEqual(['open focus', 'pins open'])
+  expect((await ui.find({ key: 'panel-toggle' }))?.text).toMatch(/Show panel/)
+  await ui.press({ key: 'panel-toggle' })
+  expect(calls).toEqual(['open focus', 'panel true'])
+  await ui.unmount()
 })
 
-test('/panel closes both panes when the task graph is open behind a tab', async ($, on) => {
+test('the panel button closes both panes when the task graph is open behind a tab', async ($, on) => {
   const calls = commandEngine(on, { isPlaced: true }, [{ ...OPEN_PANE, isShown: false }])
   await $.session.start(START)
+  const ui = await $.ui.mount(BAND)
 
-  expect((await $.command.run(typed('panel'))).text).toBe('Side panes closed.')
-  await afterTimers()
-  expect(calls.sort()).toEqual(['close', 'pins close'])
+  expect((await ui.find({ key: 'panel-toggle' }))?.text).toMatch(/Hide panel/)
+  await ui.press({ key: 'panel-toggle' })
+  expect(calls).toEqual(['close', 'panel false'])
+  await ui.unmount()
+})
+
+test('the panel button yields the band to a survey', async ($, on) => {
+  commandEngine(on, { isPlaced: true }, [])
+  await $.session.start(START)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, hasSurvey: true } })
+
+  expect(await ui.find({ key: 'panel-toggle' })).toBeUndefined()
+  await ui.unmount()
 })
