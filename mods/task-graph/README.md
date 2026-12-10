@@ -12,16 +12,29 @@ Claude needs from you to go on.
 
 ## How it works
 
-- The mod registers a `set_status` tool and adds guidance to the system prompt:
-  Claude sends the whole plan when work of more than two steps starts and
-  whenever a step changes state.
+- The mod registers a `set_status` tool and adds [GUIDANCE.md](GUIDANCE.md)
+  to the system prompt: Claude sends the whole plan when work of more than two
+  steps starts and whenever a step changes state.
+- The plan is kept with the conversation: `/resume`, a fork, a rewind and a
+  compaction bring it back; `/clear` starts without one.
 - A plan can name the issue it is for as `ticket` (e.g. `APP-2562`), or the
-  mod reads one from the task's name. The last 20 such plans are kept, and a
-  ticket pane, if another mod has one open, shows the plan for its ticket.
+  mod reads one from the task's name. The last 20 such plans are kept in the
+  mod's store, which every session shares, and a ticket pane, if another mod
+  has one open, shows the plan for its ticket.
 - `/panel` decides from this pane alone: open, even behind the pins tab, closes
   both; closed opens both. It sends `/pins open` or `/pins close` from a
   `$.clock.after(0, …)` timer, as a command run inside a `command.run` hook
   is refused. Without the pins mod loaded, it only moves this pane.
+
+### When the guidance does not arrive
+
+Another plugin's `prompt.compose` hook can run first and send the event on
+past this one, and Claude then never reads the guidance. Import the file in
+`~/.claude/CLAUDE.md` so it arrives either way:
+
+```md
+@~/personal/agent-kit/mods/task-graph/GUIDANCE.md
+```
 
 ## Develop
 

@@ -5,7 +5,12 @@ import type { Plan, Step, StepState } from '../types'
 
 const PANE = 'task-graph'
 const PANE_TITLE = 'Task status'
-const TOOL = 'set_status'
+// The text `~/.claude/CLAUDE.md` imports too, for sessions whose prompt.compose skips this mod.
+const GUIDANCE_FILE = 'GUIDANCE.md'
+// Change the key when Plan's fields change, as an atom's shape: the store outlives the code.
+const KEPT_PLANS_KEY = 'plans-2'
+// Sessions write the store concurrently: a write that loses the race reads it again.
+const STORE_ATTEMPTS = 3
 const MAX_STEPS = 60
 const MAX_SUMMARY_CHARACTERS = 160
 // Rows the graph keeps beside its steps: task, counts and the chosen step's summary.
@@ -38,15 +43,16 @@ const LOOK: Record<StepState, { glyph: string; color: string; label: string }> =
   pending: { glyph: '○', color: 'inactive', label: 'pending' },
 }
 
-const GUIDANCE = `## Task status pane
+let guidance: string | undefined
 
-The person follows your progress in a "Task status" pane that draws the current task as a graph. Keep it current with the \`${TOOL}\` tool:
-- Call it when you start work with more than two steps, whenever a step starts, finishes, gets blocked or waits on the person, and when the task ends.
-- Send the whole plan each time: every step, in order, with its state. Nest a step under another with \`parent\`.
-- Give each finished or waiting step a \`summary\` of what was done or what is needed, in at most 12 plain words (e.g. "6 findings fixed, all pinned by regression tests").
-- Use \`waiting\` when the person has to decide or act, and say what in the summary.
-- Pass the Linear issue the task is for as \`ticket\` (e.g. "APP-2562"): the ticket pane follows it.
-- Start a new plan (a new \`task\`) only when the person moves to a different task.`
+/** Read until a read succeeds, then kept for the load of the code; `null` while unreadable. */
+async function guidanceOf($: EngineInterface): Promise<string | null> {
+  if (guidance !== undefined) return guidance
+  const text = await $.fs.read(`${$.plugin.root}/${GUIDANCE_FILE}`).catch(() => '')
+  if (text.trim() === '') return null
+  guidance = text.trim()
+  return guidance
+}
 
 const STEP_SCHEMA = {
   type: 'object',
@@ -92,6 +98,43 @@ function keepLatest(kept: Record<string, Plan>, latest: Plan): Record<string, Pl
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_KEPT_PLANS)
   return Object.fromEntries(newest.map(each => [each.ticket as string, each]))
+}
+
+/** The store is a JSON file anyone can edit: keep only entries that read as plans. */
+function plansFrom(value: unknown): Record<string, Plan> {
+  if (typeof value !== 'object' || value === null) return {}
+  const entries = Object.entries(value as Record<string, unknown>).filter(
+    ([, each]) =>
+      typeof each === 'object' &&
+      each !== null &&
+      typeof (each as Plan).task === 'string' &&
+      Array.isArray((each as Plan).steps) &&
+      typeof (each as Plan).updatedAt === 'number',
+  )
+  return Object.fromEntries(entries) as Record<string, Plan>
+}
+
+/**
+ * Adds `latest` to the plans every session shares and answers them; a store it cannot write
+ * leaves `fallback`, this session's own, to take the plan.
+ */
+async function keepInStore(
+  $: EngineInterface,
+  latest: Plan,
+  fallback: Record<string, Plan>,
+): Promise<Record<string, Plan>> {
+  if (latest.ticket === null) return fallback
+  try {
+    for (let attempt = 0; attempt < STORE_ATTEMPTS; attempt++) {
+      const held = await $.store.get(KEPT_PLANS_KEY, { isVersioned: true })
+      const kept = keepLatest(plansFrom(held.value), latest)
+      const { isSet } = await $.store.set(KEPT_PLANS_KEY, kept, { ifVersion: held.version })
+      if (isSet) return kept
+    }
+  } catch {
+    // A store held past its lock timeout: this session still shows the plan.
+  }
+  return keepLatest(fallback, latest)
 }
 
 function toStep(value: unknown): Step | null {
@@ -157,6 +200,9 @@ function counts(steps: Step[]): string {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // The plans earlier sessions kept, so the ticket pane can show where an earlier ticket stood.
+    const stored = plansFrom(await $.store.get(KEPT_PLANS_KEY).catch(() => undefined))
+    await update($, plans, kept => ({ ...stored, ...kept }))
     await $.command.register({
       name: 'status-graph',
       description: 'Show or hide the current task as a graph of its steps',
@@ -192,12 +238,11 @@ export const register: Register = on => {
 
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
+    const text = await guidanceOf($)
+    if (text === null) return composed
     return {
       ...composed,
-      sections: [
-        ...composed.sections,
-        { id: 'task-graph:guidance', text: GUIDANCE, scope: 'session' },
-      ],
+      sections: [...composed.sections, { id: 'task-graph:guidance', text, scope: 'session' }],
     }
   })
 
@@ -239,8 +284,10 @@ export const register: Register = on => {
       .slice(0, MAX_STEPS)
     const previous = await read($, plan)
     const latest: Plan = { task, ticket: ticketOf(e.ticket, task), steps, updatedAt: Date.now() }
-    await update($, plan, () => latest)
-    await update($, plans, kept => keepLatest(kept, latest))
+    // Every write keeps the plan with the conversation: one without `lasts` stops it coming back.
+    await update($, plan, () => latest, { lasts: 'transcript' })
+    const kept = await keepInStore($, latest, await read($, plans))
+    await update($, plans, () => kept)
     if (previous?.task !== task) await update($, selected, () => null)
     return { result: `Status pane updated: ${steps.length} steps.` }
   })
